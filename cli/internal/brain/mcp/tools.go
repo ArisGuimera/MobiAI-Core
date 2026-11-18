@@ -626,7 +626,7 @@ func migrate(paths brain.BrainPaths) string {
 		prefix = fmt.Sprintf(brain.ConflictedMessage, strings.Join(rep.Conflicted, ", ")) + "\n\n"
 	}
 	if !rep.ReadOnly && rep.Changed() {
-		prefix += fmt.Sprintf(brain.MigratedMessage, rep.Created) + "\n\n"
+		prefix += brain.MigratedText(rep.Created) + "\n\n"
 	}
 	return prefix
 }

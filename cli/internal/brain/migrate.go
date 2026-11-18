@@ -7,9 +7,15 @@ import (
 	"strings"
 )
 
-// MigratedMessage is printed (CLI) or prepended to tool output (MCP) after
-// a migration changed files, for the user and for the agent reading it.
-const MigratedMessage = "Brain migrated to the new format: %d notes. Include .mobiai/brain/ in your next commit."
+// MigratedText is the line prepended to MCP tool output after a migration
+// changed files, so the agent can tell the user to commit them. The CLI
+// prints the same text through i18n.
+func MigratedText(created int) string {
+	if created == 1 {
+		return "Brain migrated to the new format: 1 note. Include .mobiai/brain/ in your next commit."
+	}
+	return fmt.Sprintf("Brain migrated to the new format: %d notes. Include .mobiai/brain/ in your next commit.", created)
+}
 
 // ConflictedMessage tells why an old memory was not migrated (see
 // MigrationReport.Conflicted). %s is the comma-separated file names.

@@ -25,7 +25,7 @@ func TestBrainContext_PrintsMigrationMessage(t *testing.T) {
 
 	out := runBrain(t, []string{"context", "--root", root})
 	first := strings.SplitN(out, "\n", 2)[0]
-	if first != "Brain migrated to the new format: 1 notes. Include .mobiai/brain/ in your next commit." {
+	if first != "Brain migrated to the new format: 1 note. Include .mobiai/brain/ in your next commit." {
 		t.Errorf("first line = %q\nfull output:\n%s", first, out)
 	}
 	if _, err := os.Stat(filepath.Join(root, ".mobiai", "brain", "memories", "decisions", "use-koin-20260510-123045.md")); err != nil {
@@ -65,7 +65,7 @@ func TestBrainSearch_TriggersMigration(t *testing.T) {
 	writeOldBrainNote(t, root)
 
 	out := runBrain(t, []string{"search", "Koin", "--root", root})
-	if !strings.HasPrefix(out, "Brain migrated to the new format: 1 notes.") {
+	if !strings.HasPrefix(out, "Brain migrated to the new format: 1 note.") {
 		t.Errorf("search should migrate first:\n%s", out)
 	}
 }

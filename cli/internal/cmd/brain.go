@@ -93,7 +93,11 @@ func migrateBrain(c *cobra.Command, paths brain.BrainPaths) {
 		fmt.Fprintf(c.ErrOrStderr(), i18n.T("⚠ Could not write the Brain's new format (%v); reading both formats.\n"), err)
 		return
 	}
-	if rep.Changed() {
+	switch {
+	case !rep.Changed():
+	case rep.Created == 1:
+		fmt.Fprint(c.OutOrStdout(), i18n.T("Brain migrated to the new format: 1 note. Include .mobiai/brain/ in your next commit.\n"))
+	default:
 		fmt.Fprintf(c.OutOrStdout(), i18n.T("Brain migrated to the new format: %d notes. Include .mobiai/brain/ in your next commit.\n"), rep.Created)
 	}
 }

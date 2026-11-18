@@ -26,7 +26,7 @@ func TestMCP_ContextTriggersMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := firstTextContent(res)
-	if !strings.HasPrefix(text, "Brain migrated to the new format: 1 notes. Include .mobiai/brain/ in your next commit.") {
+	if !strings.HasPrefix(text, "Brain migrated to the new format: 1 note. Include .mobiai/brain/ in your next commit.") {
 		t.Errorf("context should start with the migration message:\n%s", text)
 	}
 	if _, err := os.Stat(filepath.Join(paths.MemoriesDir, "decisions", "use-koin-20260510-123045.md")); err != nil {
