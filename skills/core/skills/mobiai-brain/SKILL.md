@@ -50,7 +50,7 @@ If your client has `mobiai-brain` registered as an MCP server, you'll see `mobil
 ### `context`: everything, or an index
 
 - Up to 25 KB, `context` returns every note in full.
-- Above that it returns the rules, the stack, the **active decisions in full** (newest first), and an **index**: one line per other note with its type, title, platform, area, age, verification marks, the folders it `applies to`, and its file (relative to `.mobiai/brain/`).
+- Above that it returns the rules, the stack, the **active decisions that fit in full** (newest first; the section says how many fit), and an **index** grouped by folder (`### decisions/`, `### bugfixes/`, …): one line per other note with its title, platform, area, age, verification marks, the folders it `applies to`, ending in `→ <id>`. The note's file is `.mobiai/brain/memories/<folder>/<id>.md`.
 - In index mode, **open the note files that matter for your task** (or `mobiai brain show <id>` / `mobile_get` if you can't read files). Don't open everything.
 
 Filters narrow both modes (AND semantics):

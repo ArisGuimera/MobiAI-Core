@@ -43,7 +43,7 @@ func TestSupersedes_OldShownAsSupersededAndNotActive(t *testing.T) {
 	if strings.Contains(active, "Use Hilt") || !strings.Contains(active, "Move DI to Koin") {
 		t.Errorf("only the replacement is an active decision:\n%s", active)
 	}
-	if !strings.Contains(idx, "- [architecture_decision] Use Hilt for DI · superseded by "+newID+" ·") {
+	if !strings.Contains(idx, "- Use Hilt for DI · superseded by "+newID+" ·") {
 		t.Errorf("index line must say superseded by:\n%s", idx)
 	}
 }

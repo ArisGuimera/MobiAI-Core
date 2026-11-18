@@ -56,8 +56,8 @@ func TestContext_LargeBrainSwitchesToIndex(t *testing.T) {
 	md := contextFor(t, p, 2000, ContextOptions{})
 	for _, want := range []string{
 		"## Index",
-		"- [architecture_decision] Crash A",
-		"→ memories/bugfixes/crash-a-20260101-000000.md",
+		"- Crash A ·",
+		"→ crash-a-20260101-000000",
 		"Open the note files you need; use `mobiai brain show <id>` or `mobile_get` if you can't read files.",
 		"## Project Rules",
 		"## Warnings",
@@ -87,10 +87,10 @@ func TestContext_ActiveDecisionsNewestFirstUntilLimit(t *testing.T) {
 	if strings.Contains(active, "## D1") {
 		t.Errorf("D1 does not fit and must go to the index:\n%s", active)
 	}
-	if !strings.Contains(md, "- [architecture_decision] D1 ·") {
+	if !strings.Contains(md, "- D1 ·") {
 		t.Errorf("D1 missing from the index:\n%s", md)
 	}
-	if strings.Contains(md, "- [architecture_decision] D3 ·") {
+	if strings.Contains(md, "- D3 ·") {
 		t.Errorf("D3 is in full and must not be repeated in the index")
 	}
 	if len(md) > 4000 {
@@ -106,7 +106,7 @@ func TestContext_DeprecatedOnlyInIndex(t *testing.T) {
 	if strings.Contains(md, "## Old") {
 		t.Errorf("a deprecated decision must not be in full in index mode:\n%s", md)
 	}
-	if !strings.Contains(md, "- [architecture_decision] Old · deprecated ·") {
+	if !strings.Contains(md, "- Old · deprecated ·") {
 		t.Errorf("deprecated decision missing from the index:\n%s", md)
 	}
 }
@@ -122,14 +122,80 @@ func TestContext_FilteredUnderLimitIsFull(t *testing.T) {
 	}
 }
 
+// The index fills the whole budget on big brains, so a line carries only
+// what the agent can't derive: the folder heading replaces the type label,
+// the id replaces the file path, and `verified` only matters next to a ⚠.
 func TestIndexLine_Format(t *testing.T) {
 	e := ParseCardContent(sampleCard)
 	e.Section = "bugfixes"
 	e.Path = ".mobiai/brain/memories/bugfixes/login-crash-on-screen-rotation-20260914-163044.md"
 	got := indexLine(e, indexNow)
-	want := "- [bug_fix] Login crash on screen rotation · android · auth · created 2026-09-14 (3 months ago) · verified 2026-09-14 · applies to app/src/main/java/com/example/auth/ → memories/bugfixes/login-crash-on-screen-rotation-20260914-163044.md"
+	want := "- Login crash on screen rotation · android · auth · 2026-09-14 (3 months ago) · applies to app/src/main/java/com/example/auth/ → login-crash-on-screen-rotation-20260914-163044"
 	if got != want {
 		t.Errorf("index line:\n got: %s\nwant: %s", got, want)
+	}
+}
+
+func TestIndexLine_VerifiedOnlyNextToAWarning(t *testing.T) {
+	e := ParseCardContent(sampleCard)
+	e.Flags.Warnings = []string{"⚠ LoginViewModel.kt changed since verification"}
+	if got := indexLine(e, indexNow); !strings.Contains(got, " · verified 2026-09-14 · ⚠ LoginViewModel.kt changed since verification · ") {
+		t.Errorf("a flagged note keeps its verification date:\n%s", got)
+	}
+}
+
+func TestIndexLine_LegacyNoteSaysWhereItIs(t *testing.T) {
+	e := ParseCardContent(sampleCard)
+	e.Legacy = true
+	e.Path = ".mobiai/brain/memories/bugfixes.md"
+	if got := indexLine(e, indexNow); !strings.HasSuffix(got, "→ login-crash-on-screen-rotation-20260914-163044 (still in bugfixes.md)") {
+		t.Errorf("a note not migrated yet must say which file holds it:\n%s", got)
+	}
+}
+
+func TestContext_IndexGroupedByFolder(t *testing.T) {
+	p := initBrainForTest(t)
+	writeCard(t, p, "bugfixes", "crash-a-20260101-000000", decisionCard("Crash A", "crash-a-20260101-000000", "2026-01-01", "active", 3000))
+	writeCard(t, p, "testing", "pattern-a-20260101-000000", decisionCard("Pattern A", "pattern-a-20260101-000000", "2026-01-01", "active", 10))
+	md := contextFor(t, p, 2000, ContextOptions{})
+	idx := md[strings.Index(md, "## Index"):]
+	b, tst := strings.Index(idx, "### bugfixes/\n\n- Crash A ·"), strings.Index(idx, "### testing/\n\n- Pattern A ·")
+	if b < 0 || tst < 0 || b > tst {
+		t.Errorf("index must be grouped by folder, in section order:\n%s", idx)
+	}
+	if !strings.Contains(idx, ".mobiai/brain/memories/<folder>/<id>.md") {
+		t.Errorf("the index must say how to find a note's file:\n%s", idx)
+	}
+}
+
+// When the newest decision is too big, smaller older ones still go in
+// full, and the section says how many made it.
+func TestContext_SmallerDecisionsStillFit(t *testing.T) {
+	p := initBrainForTest(t)
+	writeCard(t, p, "decisions", "huge-20260301-000000", decisionCard("Huge", "huge-20260301-000000", "2026-03-01", "active", 3000))
+	writeCard(t, p, "decisions", "small-20260101-000000", decisionCard("Small", "small-20260101-000000", "2026-01-01", "active", 300))
+	writeCard(t, p, "bugfixes", "big-20260101-000000", decisionCard("Big", "big-20260101-000000", "2026-01-01", "active", 5000))
+	md := contextFor(t, p, 2500, ContextOptions{})
+	active := md[strings.Index(md, "## Active Decisions"):strings.Index(md, "## Index")]
+	if !strings.Contains(active, "## Small") || strings.Contains(active, "## Huge") {
+		t.Errorf("the small decision must fit after the huge one was skipped:\n%s", active)
+	}
+	if !strings.Contains(active, "1 of the 2 active decisions fit in full") {
+		t.Errorf("the section must say how many decisions fit:\n%s", active)
+	}
+	if !strings.Contains(md, "- Huge ·") {
+		t.Errorf("the skipped decision must be in the index:\n%s", md)
+	}
+}
+
+func TestContext_SaysWhenNoDecisionFits(t *testing.T) {
+	p := initBrainForTest(t)
+	writeCard(t, p, "decisions", "d1-20260101-000000", decisionCard("D1", "d1-20260101-000000", "2026-01-01", "active", 3000))
+	writeCard(t, p, "decisions", "d2-20260201-000000", decisionCard("D2", "d2-20260201-000000", "2026-02-01", "active", 3000))
+	md := contextFor(t, p, 1500, ContextOptions{})
+	active := md[strings.Index(md, "## Active Decisions"):strings.Index(md, "## Index")]
+	if strings.Contains(active, "shown in full") || !strings.Contains(active, "none of the 2 active decisions fits in full") {
+		t.Errorf("with no room, the section must not claim decisions are shown:\n%s", active)
 	}
 }
 

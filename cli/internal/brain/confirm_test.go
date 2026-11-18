@@ -214,7 +214,7 @@ func TestContext_UnconfirmedDecision(t *testing.T) {
 	if strings.Contains(active, "Use Hilt") {
 		t.Errorf("an unconfirmed decision is not a project rule:\n%s", active)
 	}
-	if !strings.Contains(idx, "- [architecture_decision] Use Hilt · unconfirmed ·") {
+	if !strings.Contains(idx, "- Use Hilt · unconfirmed ·") {
 		t.Errorf("index line must say unconfirmed:\n%s", idx)
 	}
 }

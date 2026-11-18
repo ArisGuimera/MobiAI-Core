@@ -395,11 +395,15 @@ Platforms: android, ios, shared
 - sensitive file detected: .env (not read)
 ```
 
-**Up to 25 KB, everything; above that, an index.** The full document is built and measured. If it's over `context_max_bytes` (25600 by default, set in `config.json`), the agent gets the stack, rules and warnings, the full text of the active decisions (newest first, while they fit), and one line per every other note:
+**Up to 25 KB, everything; above that, an index.** The full document is built and measured. If it's over `context_max_bytes` (25600 by default, set in `config.json`), the agent gets the stack, rules and warnings, the full text of the active decisions that fit (newest first; one that doesn't fit is skipped and smaller ones are still tried, and the section says how many made it), and an index with one line per every other note, grouped by folder:
 
 ```
-- [bug_fix] Login crash on screen rotation · android · auth · created 2026-09-14 (3 months ago) · verified 2026-09-14 · ⚠ LoginViewModel.kt changed since verification · applies to app/src/main/java/com/example/auth/ → memories/bugfixes/login-crash-on-screen-rotation-20260914-163044.md
+### bugfixes/
+
+- Login crash on screen rotation · android · auth · 2026-09-14 (3 months ago) · verified 2026-09-14 · ⚠ LoginViewModel.kt changed since verification · applies to app/src/main/java/com/example/auth/ → login-crash-on-screen-rotation-20260914-163044
 ```
+
+Each line ends with the note's id, and its file is `.mobiai/brain/memories/<folder>/<id>.md`. `verified` only shows next to a ⚠. A note still only in an old single-file memory says so: `→ <id> (still in decisions.md)`.
 
 The agent opens the note files it needs (or uses `show` / `mobile_get`). Filters apply before measuring, so a narrow query still gets full texts.
 

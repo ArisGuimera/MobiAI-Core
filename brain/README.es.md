@@ -395,11 +395,15 @@ Platforms: android, ios, shared
 - archivo sensible detectado: .env (no leído)
 ```
 
-**Hasta 25 KB, todo; por encima, un índice.** Se arma el documento completo y se mide. Si supera `context_max_bytes` (25600 por defecto, configurable en `config.json`), el agente recibe el stack, las reglas y los warnings, el texto completo de las decisiones activas (de la más nueva a la más vieja, mientras entren) y una línea por cada otra nota:
+**Hasta 25 KB, todo; por encima, un índice.** Se arma el documento completo y se mide. Si supera `context_max_bytes` (25600 por defecto, configurable en `config.json`), el agente recibe el stack, las reglas y los warnings, el texto completo de las decisiones activas que entran (de la más nueva a la más vieja; si una no entra se saltea y se siguen probando las más chicas, y la sección dice cuántas entraron) y un índice con una línea por cada otra nota, agrupado por carpeta:
 
 ```
-- [bug_fix] Login crash on screen rotation · android · auth · created 2026-09-14 (3 months ago) · verified 2026-09-14 · ⚠ LoginViewModel.kt changed since verification · applies to app/src/main/java/com/example/auth/ → memories/bugfixes/login-crash-on-screen-rotation-20260914-163044.md
+### bugfixes/
+
+- Login crash on screen rotation · android · auth · 2026-09-14 (3 months ago) · verified 2026-09-14 · ⚠ LoginViewModel.kt changed since verification · applies to app/src/main/java/com/example/auth/ → login-crash-on-screen-rotation-20260914-163044
 ```
+
+Cada línea termina con el id de la nota, y su archivo es `.mobiai/brain/memories/<carpeta>/<id>.md`. `verified` aparece solo junto a una ⚠. Una nota que todavía está solo en un archivo viejo lo dice: `→ <id> (still in decisions.md)`.
 
 El agente abre las notas que necesita (o usa `show` / `mobile_get`). Los filtros se aplican antes de medir, así que una consulta acotada sigue recibiendo los textos completos.
 

@@ -13,11 +13,16 @@ import (
 // indexFooter tells the agent how to read what the index only lists.
 const indexFooter = "Open the note files you need; use `mobiai brain show <id>` or `mobile_get` if you can't read files."
 
+// indexSlack covers the different lengths of the Active Decisions message,
+// which is only chosen once the decisions that fit are known.
+const indexSlack = 32
+
 // renderIndexed renders the context in index mode, used when the full
 // document is over limit: header, stack, rules and warnings as usual; the
-// full text of active decisions, newest first, while they fit; and one
-// index line for every other note. The index itself is never cut — hiding
-// notes would be worse than going over the limit.
+// full text of the active decisions that fit, newest first (one that
+// doesn't fit is skipped, and older, smaller ones are still tried); and
+// one index line for every other note. The index itself is never cut —
+// hiding notes would be worse than going over the limit.
 func (d contextDoc) renderIndexed() string {
 	var candidates []MemoryEntry
 	if included(d.include, "decisions") {
@@ -36,25 +41,26 @@ func (d contextDoc) renderIndexed() string {
 	})
 
 	inFull := map[string]bool{}
-	budget := d.limit - len(d.composeIndexed(nil, inFull))
+	budget := d.limit - len(d.composeIndexed(nil, inFull, len(candidates))) - indexSlack
 	var full []MemoryEntry
 	for _, e := range candidates {
 		var entry strings.Builder
 		writeEntry(&entry, e)
 		cost := len(entry.String()) + 1 - len(indexLine(e, d.now)) - 1
 		if cost > budget {
-			break
+			continue
 		}
 		budget -= cost
 		full = append(full, e)
 		inFull[e.Get("id")] = true
 	}
-	return d.composeIndexed(full, inFull)
+	return d.composeIndexed(full, inFull, len(candidates))
 }
 
 // composeIndexed lays out an index-mode document with the given notes in
-// full and every other included note as an index line.
-func (d contextDoc) composeIndexed(full []MemoryEntry, inFull map[string]bool) string {
+// full and every other included note as an index line, grouped by folder.
+// active is how many active decisions there are, shown in full or not.
+func (d contextDoc) composeIndexed(full []MemoryEntry, inFull map[string]bool, active int) string {
 	var b strings.Builder
 	d.writeTop(&b)
 	if included(d.include, stackSection) {
@@ -66,7 +72,17 @@ func (d contextDoc) composeIndexed(full []MemoryEntry, inFull map[string]bool) s
 
 	if included(d.include, "decisions") {
 		b.WriteString("## Active Decisions\n\n")
-		fmt.Fprintf(&b, "_The Brain context is over %d KB, so only active decisions are shown in full; every other note is listed in the index below._\n\n", d.limit/1024)
+		kb := d.limit / 1024
+		switch {
+		case active == 0:
+			fmt.Fprintf(&b, "_The Brain context is over %d KB, so notes are listed in the index below; there are no active decisions to show in full._\n\n", kb)
+		case len(full) == active:
+			fmt.Fprintf(&b, "_The Brain context is over %d KB, so only active decisions are shown in full; every other note is listed in the index below._\n\n", kb)
+		case len(full) == 0:
+			fmt.Fprintf(&b, "_The Brain context is over %d KB and the index alone fills it, so none of the %d active decisions fits in full: find them under decisions/ in the index below._\n\n", kb, active)
+		default:
+			fmt.Fprintf(&b, "_The Brain context is over %d KB: %d of the %d active decisions fit in full, newest first; the rest, and every other note, are in the index below._\n\n", kb, len(full), active)
+		}
 		for i, e := range full {
 			if i > 0 {
 				b.WriteString("\n")
@@ -79,20 +95,32 @@ func (d contextDoc) composeIndexed(full []MemoryEntry, inFull map[string]bool) s
 	}
 
 	b.WriteString("## Index\n\n")
-	b.WriteString("_One line per note. Paths are relative to `.mobiai/brain/`._\n\n")
+	b.WriteString("_One line per note, grouped by folder. Each line ends with `→ <id>`: the note's file is `.mobiai/brain/memories/<folder>/<id>.md`._\n\n")
 	for _, section := range renderOrder() {
 		if !included(d.include, section) {
 			continue
 		}
+		heading := false
 		for _, e := range d.groups[section] {
 			if inFull[e.Get("id")] {
 				continue
 			}
+			if !heading {
+				folder := sectionDir(section)
+				if folder == "" {
+					folder = section
+				}
+				fmt.Fprintf(&b, "### %s/\n\n", folder)
+				heading = true
+			}
 			b.WriteString(indexLine(e, d.now))
 			b.WriteString("\n")
 		}
+		if heading {
+			b.WriteString("\n")
+		}
 	}
-	b.WriteString("\n" + indexFooter + "\n\n")
+	b.WriteString(indexFooter + "\n\n")
 
 	if included(d.include, warningsSection) {
 		writeWarningsSection(&b, d.scan)
@@ -108,15 +136,14 @@ func isActiveDecision(e MemoryEntry) bool {
 		!e.Flags.Unconfirmed && e.Flags.SupersededBy == ""
 }
 
-// indexLine renders one note as a single index line, e.g. "- [bug_fix]
-// Login crash · android · auth · created 2026-09-14 (3 months ago) ·
-// verified 2026-09-14 · applies to app/auth/ → memories/bugfixes/<id>.md".
+// indexLine renders one note as a single index line, e.g. "- Login crash ·
+// android · auth · 2026-09-14 (3 months ago) · applies to app/auth/ →
+// <id>". On a big brain the index fills the whole budget, so a line leaves
+// out what the agent can derive: the folder heading above it gives the
+// kind of note and, with the id, the file; `verified` only shows next to a
+// ⚠, where it explains the warning.
 func indexLine(e MemoryEntry, now time.Time) string {
-	label := e.Get("type")
-	if label == "" {
-		label = e.Section
-	}
-	parts := []string{fmt.Sprintf("[%s] %s", label, e.Title)}
+	parts := []string{e.Title}
 	if st := strings.TrimSpace(e.Get("status")); st != "" && !strings.EqualFold(st, StatusActive) {
 		parts = append(parts, st)
 	}
@@ -135,16 +162,20 @@ func indexLine(e MemoryEntry, now time.Time) string {
 		}
 	}
 	if d, err := time.Parse("2006-01-02", e.Get("date")); err == nil {
-		parts = append(parts, fmt.Sprintf("created %s (%s)", e.Get("date"), relativeAge(d, now)))
+		parts = append(parts, fmt.Sprintf("%s (%s)", e.Get("date"), relativeAge(d, now)))
 	}
-	if v := e.Get("verified"); v != "" {
+	if v := e.Get("verified"); v != "" && len(e.Flags.Warnings) > 0 {
 		parts = append(parts, "verified "+v)
 	}
 	parts = append(parts, e.Flags.Warnings...)
 	if at := appliesTo(e); len(at) > 0 {
 		parts = append(parts, "applies to "+strings.Join(at, ", "))
 	}
-	return "- " + strings.Join(parts, " · ") + " → " + strings.TrimPrefix(e.Path, ".mobiai/brain/")
+	line := "- " + strings.Join(parts, " · ") + " → " + e.Get("id")
+	if e.Legacy {
+		line += " (still in " + path.Base(e.Path) + ")"
+	}
+	return line
 }
 
 // appliesTo returns where a note applies: the `paths:` globs when set,
