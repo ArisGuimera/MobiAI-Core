@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -120,16 +121,16 @@ func TestStale_SingleGitLogCall(t *testing.T) {
 
 	orig := runGit
 	defer func() { runGit = orig }()
-	calls := 0
+	var calls atomic.Int32
 	runGit = func(dir, stdin string, args ...string) (string, error) {
 		if strings.Contains(strings.Join(args, " "), verifyLogFormat) {
-			calls++
+			calls.Add(1)
 		}
 		return orig(dir, stdin, args...)
 	}
 	warningsOf(t, p, indexNow)
-	if calls != 1 {
-		t.Errorf("verification must use one git log for the whole brain, used %d", calls)
+	if n := calls.Load(); n != 1 {
+		t.Errorf("verification must use one git log for the whole brain, used %d", n)
 	}
 }
 

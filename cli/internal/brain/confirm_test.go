@@ -2,8 +2,39 @@ package brain
 
 import (
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
+
+// The git calls after branch detection don't depend on each other. On
+// Windows each one costs ~45 ms just to start git, and the hook pays them
+// on the agent's first read of the session, so they must run together.
+func TestLoadConfirmation_RunsGitCallsTogether(t *testing.T) {
+	root, p := gitBrain(t)
+	orig := runGit
+	defer func() { runGit = orig }()
+	var inFlight, peak atomic.Int32
+	runGit = func(dir, stdin string, args ...string) (string, error) {
+		n := inFlight.Add(1)
+		defer inFlight.Add(-1)
+		for {
+			old := peak.Load()
+			if n <= old || peak.CompareAndSwap(old, n) {
+				break
+			}
+		}
+		time.Sleep(40 * time.Millisecond)
+		return orig(dir, stdin, args...)
+	}
+	c := loadConfirmation(p, DefaultConfig(root))
+	if c.branch != "main" {
+		t.Fatalf("branch = %q, want main", c.branch)
+	}
+	if got := peak.Load(); got < 3 {
+		t.Errorf("at most %d git calls ran at once; the independent ones must run together", got)
+	}
+}
 
 // gitBrain returns an initialized brain at the root of a fresh git repo
 // whose first commit (by "me") is on main.

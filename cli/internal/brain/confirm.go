@@ -3,6 +3,7 @@ package brain
 import (
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // memoriesPathspec is the brain's memories folder relative to the project
@@ -26,19 +27,33 @@ type confirmation struct {
 }
 
 // loadConfirmation gathers everything with a handful of git calls,
-// whatever the number of notes.
+// whatever the number of notes. The calls after branch detection don't
+// depend on each other and run together: on Windows each one costs ~45 ms
+// just to start git, and the hook pays them on the agent's first read of a
+// session. Each goroutine fills its own field.
 func loadConfirmation(p BrainPaths, cfg Config) confirmation {
 	c := confirmation{branch: detectConfirmedBranch(p.Root, cfg)}
 	if c.branch == "" {
 		return c
 	}
-	c.onBranch = lsTree(p.Root, c.branch)
-	c.inHead = lsTree(p.Root, "HEAD")
-	c.addedBy = addedBy(p.Root, c.branch)
-	if out, err := runGit(p.Root, "", "config", "user.email"); err == nil {
-		c.me = strings.TrimSpace(out)
+	var wg sync.WaitGroup
+	run := func(f func()) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			f()
+		}()
 	}
-	c.legacyOnMain = legacyIDsAt(p.Root, c.branch)
+	run(func() { c.onBranch = lsTree(p.Root, c.branch) })
+	run(func() { c.inHead = lsTree(p.Root, "HEAD") })
+	run(func() { c.addedBy = addedBy(p.Root, c.branch) })
+	run(func() {
+		if out, err := runGit(p.Root, "", "config", "user.email"); err == nil {
+			c.me = strings.TrimSpace(out)
+		}
+	})
+	run(func() { c.legacyOnMain = legacyIDsAt(p.Root, c.branch) })
+	wg.Wait()
 	return c
 }
 

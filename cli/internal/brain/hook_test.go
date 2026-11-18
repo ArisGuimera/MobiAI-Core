@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -255,9 +256,9 @@ func TestHook_MarksUnconfirmedOncePerSession(t *testing.T) {
 
 	orig := runGit
 	defer func() { runGit = orig }()
-	calls := 0
+	var calls atomic.Int32
 	runGit = func(dir, stdin string, args ...string) (string, error) {
-		calls++
+		calls.Add(1)
 		return orig(dir, stdin, args...)
 	}
 	opts := hookOpts(t)
@@ -265,7 +266,7 @@ func TestHook_MarksUnconfirmedOncePerSession(t *testing.T) {
 	if !strings.Contains(ctx, "- state: unconfirmed") {
 		t.Errorf("an unconfirmed note must be marked in the hook too:\n%s", ctx)
 	}
-	first := calls
+	first := calls.Load()
 	if first == 0 {
 		t.Fatal("the first call of a session must check confirmation with git")
 	}
@@ -273,8 +274,8 @@ func TestHook_MarksUnconfirmedOncePerSession(t *testing.T) {
 	if !strings.Contains(ctx, "- state: unconfirmed") {
 		t.Errorf("second call lost the mark:\n%s", ctx)
 	}
-	if calls != first {
-		t.Errorf("later calls in the session must not run git again (%d extra calls)", calls-first)
+	if n := calls.Load(); n != first {
+		t.Errorf("later calls in the session must not run git again (%d extra calls)", n-first)
 	}
 }
 
