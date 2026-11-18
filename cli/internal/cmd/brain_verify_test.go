@@ -40,6 +40,25 @@ func TestBrainVerify_UpdatesCard(t *testing.T) {
 	}
 }
 
+// verify alone can't clear "no longer exists": the review must say how,
+// and only when a file is missing.
+func TestBrainReview_PointsToVerifyFilesWhenAFileIsMissing(t *testing.T) {
+	root := setupKMPProject(t)
+	_ = runBrain(t, []string{"init", "--root", root})
+	writeCardFile(t, root, "decisions", "use-koin-20260101-000000", oldVerifiedCard)
+	if out := runBrain(t, []string{"review", "--root", root}); strings.Contains(out, "--files") {
+		t.Errorf("no file is missing, so no hint about --files:\n%s", out)
+	}
+
+	card := strings.Replace(oldVerifiedCard, "Use Koin.\n", "Use Koin.\n\n### Files\n- app/Gone.kt\n", 1)
+	card = strings.Replace(card, "- verified: 2026-01-01", "- verified: 2099-01-01", 1)
+	writeCardFile(t, root, "decisions", "use-koin-20260101-000000", card)
+	out := runBrain(t, []string{"review", "--root", root})
+	if !strings.Contains(out, "Gone.kt no longer exists") || !strings.Contains(out, "mobiai brain verify <id> --files") {
+		t.Errorf("the review must point to verify --files:\n%s", out)
+	}
+}
+
 func TestBrainReview_ListsStaleNotesWithoutFailing(t *testing.T) {
 	root := setupKMPProject(t)
 	_ = runBrain(t, []string{"init", "--root", root})

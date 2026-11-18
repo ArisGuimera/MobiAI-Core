@@ -347,8 +347,15 @@ func formatReviewSummary(r ReviewResult) string {
 	}
 	if len(r.Stale) > 0 {
 		fmt.Fprintf(&b, "\n⚠ %d note(s) may be out of date (check them against the code, then mobile_verify, fix or deprecate):\n", len(r.Stale))
+		missing := false
 		for _, it := range r.Stale {
 			fmt.Fprintf(&b, "  [%s] %s (%s) — %s\n", it.Section, it.Title, it.ID, strings.Join(it.Warnings, "; "))
+			for _, w := range it.Warnings {
+				missing = missing || brain.IsMissingFileWarning(w)
+			}
+		}
+		if missing {
+			b.WriteString("\nA file that no longer exists is not cleared by mobile_verify alone: if it moved or was deleted, call mobile_verify with files: [<current paths>] to update the note's list.\n")
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")

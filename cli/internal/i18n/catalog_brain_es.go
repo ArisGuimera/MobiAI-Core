@@ -17,7 +17,8 @@ func init() {
 		"Sets the note's verified date to today, after you checked that it still matches the code. Use it on notes that `brain context` or `brain review` flag with ⚠. With --files, also replaces the note's list of files.": "Pone la fecha verified de la nota en hoy, después de revisar que sigue coincidiendo con el código. Usalo en las notas que `brain context` o `brain review` marcan con ⚠. Con --files también reemplaza la lista de archivos de la nota.",
 		"replace the note's files with these, comma-separated (optional)": "reemplaza los archivos de la nota por estos, separados por coma (opcional)",
 		"✓ %s verified (%s)\n": "✓ %s verificada (%s)\n",
-		"\n⚠ %d note(s) may be out of date. Check them against the code, then run `mobiai brain verify <id>` (or fix or deprecate them):\n\n": "\n⚠ %d nota(s) pueden estar desactualizadas. Revisalas contra el código y después corré `mobiai brain verify <id>` (o corregilas o pasalas a deprecated):\n\n",
+		"A file that no longer exists is not cleared by verify alone: if it moved or was deleted, update the note's list with `mobiai brain verify <id> --files <paths>`.\n\n": "Un archivo que ya no existe no se limpia solo con verify: si se movió o se borró, actualizá la lista de la nota con `mobiai brain verify <id> --files <rutas>`.\n\n",
+		"\n⚠ %d note(s) may be out of date. Check them against the code, then run `mobiai brain verify <id>` (or fix or deprecate them):\n\n":                                  "\n⚠ %d nota(s) pueden estar desactualizadas. Revisalas contra el código y después corré `mobiai brain verify <id>` (o corregilas o pasalas a deprecated):\n\n",
 
 		// hook
 		"Commands called by agent hooks (internal)":                    "Comandos que llaman los hooks de los agentes (uso interno)",

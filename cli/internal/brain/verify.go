@@ -17,6 +17,27 @@ const verifyLogFormat = "--format=%x00%cs"
 // Windows limit (32 KiB); a brain with more files uses more calls.
 const maxPathspecBytes = 20000
 
+// missingFileSuffix ends the warning of a `### Files` entry that is gone.
+const missingFileSuffix = " no longer exists"
+
+// HasMissingFile reports whether a note was flagged because one of its
+// files is gone. `verify` alone doesn't clear that: the file list must be
+// replaced (`verify --files`, or mobile_verify with files).
+func HasMissingFile(n MemoryEntry) bool {
+	for _, w := range n.Flags.Warnings {
+		if IsMissingFileWarning(w) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsMissingFileWarning reports whether a warning is the one about a gone
+// `### Files` entry.
+func IsMissingFileWarning(w string) bool {
+	return strings.HasSuffix(w, missingFileSuffix)
+}
+
 // checkVerification adds the "possibly out of date" warnings: a note with
 // `### Files` is flagged when one of them changed (a commit on a later day
 // than `verified`) or no longer exists; a note without files when it was
@@ -64,7 +85,7 @@ func checkVerification(root string, notes []MemoryEntry, now time.Time) {
 			f = cleanRepoPath(f)
 			var w string
 			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(f))); err != nil {
-				w = "⚠ " + path.Base(f) + " no longer exists"
+				w = "⚠ " + path.Base(f) + missingFileSuffix
 			} else if changedAfter(latest, f, ver) {
 				w = "⚠ " + path.Base(f) + " changed since verification"
 			}

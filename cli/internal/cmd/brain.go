@@ -482,6 +482,7 @@ func runBrainReview(c *cobra.Command, _ []string) error {
 // printStaleNotes lists notes flagged as possibly out of date, with the
 // reasons.
 func printStaleNotes(out io.Writer, notes []brain.MemoryEntry) {
+	missing := false
 	for _, n := range notes {
 		fmt.Fprintf(out, "  ⚠ %s\n", n.Title)
 		for _, w := range n.Flags.Warnings {
@@ -491,6 +492,10 @@ func printStaleNotes(out io.Writer, notes []brain.MemoryEntry) {
 			fmt.Fprintf(out, "    id: %s\n", id)
 		}
 		fmt.Fprintln(out)
+		missing = missing || brain.HasMissingFile(n)
+	}
+	if missing {
+		fmt.Fprint(out, i18n.T("A file that no longer exists is not cleared by verify alone: if it moved or was deleted, update the note's list with `mobiai brain verify <id> --files <paths>`.\n\n"))
 	}
 }
 

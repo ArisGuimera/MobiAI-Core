@@ -64,4 +64,30 @@ func TestMCP_ReviewListsStale(t *testing.T) {
 	if !strings.Contains(firstTextContent(res), "may be out of date") {
 		t.Errorf("text summary:\n%s", firstTextContent(res))
 	}
+	if strings.Contains(firstTextContent(res), "files: [") {
+		t.Errorf("no file is missing, so no hint about files:\n%s", firstTextContent(res))
+	}
+}
+
+// verify alone can't clear "no longer exists": the review must say how.
+func TestMCP_ReviewPointsToFilesWhenAFileIsMissing(t *testing.T) {
+	client, paths, cleanup := setupClient(t)
+	defer cleanup()
+	card := strings.Replace(staleCard, "Use Koin.\n", "Use Koin.\n\n### Files\n- app/Gone.kt\n", 1)
+	card = strings.Replace(card, "- verified: 2026-01-01", "- verified: 2099-01-01", 1)
+	path := filepath.Join(paths.MemoriesDir, "decisions", "use-koin-20260101-000000.md")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(card), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := client.CallTool(context.Background(), &sdkmcp.CallToolParams{Name: "mobile_review", Arguments: map[string]any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := firstTextContent(res)
+	if !strings.Contains(text, "Gone.kt no longer exists") || !strings.Contains(text, "mobile_verify with files: [") {
+		t.Errorf("the review must point to mobile_verify with files:\n%s", text)
+	}
 }
