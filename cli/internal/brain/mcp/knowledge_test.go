@@ -2,11 +2,45 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+// crash is a bugfix field (README, CLI --crash): the other save tools must
+// not offer it.
+func TestMCP_CrashOnlyOnTheBugfixTool(t *testing.T) {
+	client, _, cleanup := setupClient(t)
+	defer cleanup()
+	tools, err := client.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	props := map[string]map[string]any{}
+	for _, tool := range tools.Tools {
+		data, _ := json.Marshal(tool.InputSchema)
+		var schema struct {
+			Properties map[string]any `json:"properties"`
+		}
+		_ = json.Unmarshal(data, &schema)
+		props[tool.Name] = schema.Properties
+	}
+	for _, name := range []string{"mobile_save_decision", "mobile_save_testing", "mobile_save_knowledge"} {
+		if _, ok := props[name]["title"]; !ok {
+			t.Errorf("%s lost its fields: %v", name, props[name])
+		}
+		if _, ok := props[name]["crash"]; ok {
+			t.Errorf("%s must not offer crash", name)
+		}
+	}
+	for _, field := range []string{"title", "body", "until", "crash"} {
+		if _, ok := props["mobile_save_bugfix"][field]; !ok {
+			t.Errorf("mobile_save_bugfix must offer %s: %v", field, props["mobile_save_bugfix"])
+		}
+	}
+}
 
 func TestMCP_SaveKnowledge(t *testing.T) {
 	client, paths, cleanup := setupClient(t)

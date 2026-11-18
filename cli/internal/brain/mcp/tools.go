@@ -511,7 +511,13 @@ type SaveArgs struct {
 	Supersedes  []string `json:"supersedes,omitempty" jsonschema:"ids of notes this one replaces: they stop counting and their text is no longer delivered (the old notes are not modified)"`
 	New         bool     `json:"new,omitempty" jsonschema:"save even if a note with a similar title already exists in the section (otherwise the save is refused)"`
 	Until       []string `json:"until,omitempty" jsonschema:"<dependency>@<version> conditions, e.g. com.google.firebase:firebase-bom@34.0.0: the note holds while the project uses a lower version; once it reaches that version the note is flagged for review. Use it on every workaround tied to a library version."`
-	Crash       []string `json:"crash,omitempty" jsonschema:"bugfix only: crash signatures this fix solves (Crashlytics issue id, Sentry fingerprint or exception signature like NullPointerException at LoginViewModel.kt:42)"`
+}
+
+// BugfixArgs is SaveArgs plus the crash signatures, which only bugfixes
+// carry (like the CLI's --crash).
+type BugfixArgs struct {
+	SaveArgs
+	Crash []string `json:"crash,omitempty" jsonschema:"crash signatures this fix solves (Crashlytics issue id, Sentry fingerprint or exception signature like NullPointerException at LoginViewModel.kt:42)"`
 }
 
 // SaveResult returns the persisted entry's id so the agent can echo
@@ -526,8 +532,10 @@ func handleSaveDecision(paths brain.BrainPaths) func(context.Context, *mcp.CallT
 	return makeSaveHandler(paths, brain.SaveTypeDecision, "decisions")
 }
 
-func handleSaveBugfix(paths brain.BrainPaths) func(context.Context, *mcp.CallToolRequest, SaveArgs) (*mcp.CallToolResult, SaveResult, error) {
-	return makeSaveHandler(paths, brain.SaveTypeBugfix, "bugfixes")
+func handleSaveBugfix(paths brain.BrainPaths) func(context.Context, *mcp.CallToolRequest, BugfixArgs) (*mcp.CallToolResult, SaveResult, error) {
+	return func(_ context.Context, _ *mcp.CallToolRequest, args BugfixArgs) (*mcp.CallToolResult, SaveResult, error) {
+		return saveNote(paths, brain.SaveTypeBugfix, "bugfixes", args.SaveArgs, args.Crash)
+	}
 }
 
 func handleSaveTesting(paths brain.BrainPaths) func(context.Context, *mcp.CallToolRequest, SaveArgs) (*mcp.CallToolResult, SaveResult, error) {
@@ -538,42 +546,48 @@ func handleSaveKnowledge(paths brain.BrainPaths) func(context.Context, *mcp.Call
 	return makeSaveHandler(paths, brain.SaveTypeKnowledge, "knowledge")
 }
 
-// makeSaveHandler is shared across the three save_* tools — every save
-// goes through brain.AppendEntry, which enforces the brain-initialized
-// guard, validates the entry, and writes atomically.
+// makeSaveHandler builds the save_* tools that take plain SaveArgs
+// (decision, testing, knowledge); the bugfix tool adds crash signatures.
 func makeSaveHandler(paths brain.BrainPaths, saveType brain.SaveType, section string) func(context.Context, *mcp.CallToolRequest, SaveArgs) (*mcp.CallToolResult, SaveResult, error) {
 	return func(_ context.Context, _ *mcp.CallToolRequest, args SaveArgs) (*mcp.CallToolResult, SaveResult, error) {
-		prefix := migrate(paths)
-		entry := &brain.SaveEntry{
-			Type:        saveType,
-			Title:       args.Title,
-			Platform:    args.Platform,
-			Area:        args.Area,
-			Status:      args.Status,
-			ReviewAfter: args.ReviewAfter,
-			Files:       args.Files,
-			Body:        args.Body,
-			Supersedes:  args.Supersedes,
-			Until:       args.Until,
-			New:         args.New,
-			Crash:       args.Crash,
-		}
-		id, err := brain.AppendEntry(paths, entry)
-		var similar *brain.SimilarNoteError
-		if errors.As(err, &similar) {
-			return nil, SaveResult{}, fmt.Errorf("A similar note already exists: %s %q. Ask the user which they prefer: edit that note file, "+
-				"save again with supersedes: [%q] to replace it, or save again with new: true to keep a separate note",
-				similar.ID, similar.Title, similar.ID)
-		}
-		if err != nil {
-			return nil, SaveResult{}, err
-		}
-		path := ".mobiai/brain/memories/" + saveType.CardDir() + "/" + id + ".md"
-		text := fmt.Sprintf("✓ saved to %s (id: %s)", path, id)
-		return &mcp.CallToolResult{
-			Content: []mcp.Content{&mcp.TextContent{Text: prefix + text}},
-		}, SaveResult{ID: id, Section: section, Path: path}, nil
+		return saveNote(paths, saveType, section, args, nil)
 	}
+}
+
+// saveNote is shared by every save_* tool. It goes through
+// brain.AppendEntry, which enforces the brain-initialized guard, validates
+// the entry, and writes atomically.
+func saveNote(paths brain.BrainPaths, saveType brain.SaveType, section string, args SaveArgs, crash []string) (*mcp.CallToolResult, SaveResult, error) {
+	prefix := migrate(paths)
+	entry := &brain.SaveEntry{
+		Type:        saveType,
+		Title:       args.Title,
+		Platform:    args.Platform,
+		Area:        args.Area,
+		Status:      args.Status,
+		ReviewAfter: args.ReviewAfter,
+		Files:       args.Files,
+		Body:        args.Body,
+		Supersedes:  args.Supersedes,
+		Until:       args.Until,
+		New:         args.New,
+		Crash:       crash,
+	}
+	id, err := brain.AppendEntry(paths, entry)
+	var similar *brain.SimilarNoteError
+	if errors.As(err, &similar) {
+		return nil, SaveResult{}, fmt.Errorf("A similar note already exists: %s %q. Ask the user which they prefer: edit that note file, "+
+			"save again with supersedes: [%q] to replace it, or save again with new: true to keep a separate note",
+			similar.ID, similar.Title, similar.ID)
+	}
+	if err != nil {
+		return nil, SaveResult{}, err
+	}
+	path := ".mobiai/brain/memories/" + saveType.CardDir() + "/" + id + ".md"
+	text := fmt.Sprintf("✓ saved to %s (id: %s)", path, id)
+	return &mcp.CallToolResult{
+		Content: []mcp.Content{&mcp.TextContent{Text: prefix + text}},
+	}, SaveResult{ID: id, Section: section, Path: path}, nil
 }
 
 // GetArgs are the inputs for mobile_get.
