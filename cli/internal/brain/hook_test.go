@@ -130,6 +130,69 @@ func TestHook_CapsSize(t *testing.T) {
 	}
 }
 
+// A note that only fits as an id in one call must still arrive in full
+// later in the session, each note exactly once.
+func TestHook_ListedNotesArriveLater(t *testing.T) {
+	p := initBrainForTest(t)
+	notes := []string{"a", "b", "c"}
+	for _, n := range notes {
+		id := "note-" + n + "-20260914-163044"
+		card := strings.Replace(authCard(id, "Note "+n), "body.", strings.Repeat("y", 1500), 1)
+		writeCard(t, p, "bugfixes", id, card)
+	}
+	opts := hookOpts(t)
+	opts.MaxBytes = 2000 // one note per call
+	full := map[string]int{}
+	for _, f := range []string{"A.kt", "B.kt", "C.kt", "D.kt"} {
+		ctx := claudeContext(t, FileContextHook(claudeInput(t, "s1", filepath.Join(p.Root, "app", "src", "auth", f)), opts))
+		for _, n := range notes {
+			if strings.Contains(ctx, "## Note "+n) {
+				full[n]++
+			}
+		}
+	}
+	for _, n := range notes {
+		if full[n] != 1 {
+			t.Errorf("note %s arrived in full %d times in the session, want exactly once", n, full[n])
+		}
+	}
+}
+
+// A note that names the exact file being read goes before notes that only
+// share its folder, even newer ones.
+func TestHook_NoteNamingTheFileComesFirst(t *testing.T) {
+	p := initBrainForTest(t)
+	folder := strings.Replace(authCard("folder-20260920-163044", "Folder note"), "2026-09-14", "2026-09-20", 2)
+	folder = strings.Replace(folder, "body.", strings.Repeat("y", 1500), 1)
+	exact := strings.Replace(authCard("exact-20260901-163044", "Exact note"), "LoginViewModel.kt", "SessionConfig.kt", 1)
+	exact = strings.Replace(exact, "body.", strings.Repeat("z", 1500), 1)
+	writeCard(t, p, "bugfixes", "folder-20260920-163044", folder)
+	writeCard(t, p, "bugfixes", "exact-20260901-163044", exact)
+	opts := hookOpts(t)
+	opts.MaxBytes = 2000
+	ctx := claudeContext(t, FileContextHook(claudeInput(t, "s1", filepath.Join(p.Root, "app", "src", "auth", "SessionConfig.kt")), opts))
+	if !strings.Contains(ctx, "## Exact note") || strings.Contains(ctx, "## Folder note") {
+		t.Errorf("the note about the exact file must come first:\n%s", ctx)
+	}
+}
+
+func TestMatchAppliesTo_IgnoresCaseWhereTheFileSystemDoes(t *testing.T) {
+	orig := foldPathCase
+	defer func() { foldPathCase = orig }()
+
+	foldPathCase = true // Windows, macOS
+	if !matchAppliesTo("core/data/src/commonMain/", "core/data/src/commonmain/session/X.kt") {
+		t.Error("a folder must match whatever the case of the path")
+	}
+	if !matchAppliesTo("feature/**/Checkout/*.kt", "feature/a/checkout/Cart.kt") {
+		t.Error("a glob must match whatever the case of the path")
+	}
+	foldPathCase = false // Linux
+	if matchAppliesTo("core/data/src/commonMain/", "core/data/src/commonmain/session/X.kt") {
+		t.Error("case-sensitive file systems keep exact matching")
+	}
+}
+
 func TestHook_DoesNotMigrate(t *testing.T) {
 	root := t.TempDir()
 	p := oldBrain(t, root, map[string]string{"decisions.md": oldDecision})

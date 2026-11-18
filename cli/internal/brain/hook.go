@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -19,6 +20,11 @@ import (
 // so the cap is about not flooding the conversation. Claude Code itself
 // cuts additionalContext at 10,000 characters.
 const hookMaxBytes = 4096
+
+// foldPathCase makes path matching ignore case, as the file systems of
+// Windows and macOS do: a host may send a path whose case differs from the
+// one written in the note. Tests switch it.
+var foldPathCase = runtime.GOOS == "windows" || runtime.GOOS == "darwin"
 
 // hookStateMaxAge is how long a session's delivered-notes list is kept.
 const hookStateMaxAge = 7 * 24 * time.Hour
@@ -86,6 +92,7 @@ func FileContextHook(input []byte, opts HookOptions) []byte {
 	}
 	type match struct {
 		note        MemoryEntry
+		exact       bool // its ### Files names this very file
 		specificity int
 	}
 	var matches []match
@@ -100,7 +107,7 @@ func FileContextHook(input []byte, opts HookOptions) []byte {
 			}
 		}
 		if best >= 0 {
-			matches = append(matches, match{n, best})
+			matches = append(matches, match{n, namesFile(n, rel), best})
 		}
 	}
 	session := in.SessionID
@@ -170,6 +177,9 @@ func FileContextHook(input []byte, opts HookOptions) []byte {
 	}
 
 	sort.SliceStable(matches, func(i, j int) bool {
+		if matches[i].exact != matches[j].exact {
+			return matches[i].exact
+		}
 		if matches[i].specificity != matches[j].specificity {
 			return matches[i].specificity > matches[j].specificity
 		}
@@ -183,19 +193,23 @@ func FileContextHook(input []byte, opts HookOptions) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "MobiAI Brain notes that apply to %s (each note is shown once per session; notes marked `unconfirmed` were written by someone else and not reviewed yet; `mobiai brain context` also tells which may be out of date):\n\n", rel)
 	header := b.Len()
+	// Only the notes whose text goes out count as delivered: the ones that
+	// are just listed by id arrive in full in a later call of the session.
 	var more []string
 	for _, m := range matches {
 		id := m.note.Get("id")
-		state.Delivered = append(state.Delivered, id)
 		var entry strings.Builder
 		writeEntry(&entry, m.note)
 		text := entry.String() + "\n"
 		switch {
 		case b.Len()+len(text) <= header+maxBytes:
 			b.WriteString(text)
+			state.Delivered = append(state.Delivered, id)
 		case b.Len() == header:
-			// The first note alone is over the cap: show its beginning.
+			// The first note alone is over the cap: show its beginning. It
+			// would never fit, so it counts as delivered.
 			b.WriteString(truncateUTF8(text, maxBytes) + "…\n\n")
+			state.Delivered = append(state.Delivered, id)
 		default:
 			more = append(more, id)
 		}
@@ -244,12 +258,34 @@ func findBrainRoot(dir string) string {
 // characters, which also matches the file itself), or a glob where `**`
 // spans any number of folders.
 func matchAppliesTo(pattern, name string) bool {
-	pattern = strings.TrimPrefix(strings.TrimSpace(pattern), "./")
+	pattern = foldCase(strings.TrimPrefix(strings.TrimSpace(pattern), "./"))
+	name = foldCase(name)
 	if !strings.ContainsAny(pattern, "*?[") {
 		dir := strings.TrimSuffix(pattern, "/")
 		return name == dir || strings.HasPrefix(name, dir+"/")
 	}
 	return matchSegments(strings.Split(pattern, "/"), strings.Split(name, "/"))
+}
+
+// namesFile reports whether a note's ### Files lists exactly the
+// repo-relative file rel.
+func namesFile(n MemoryEntry, rel string) bool {
+	want := foldCase(rel)
+	for _, f := range n.Files {
+		f = path.Clean(strings.TrimPrefix(filepath.ToSlash(strings.TrimSpace(f)), "./"))
+		if foldCase(f) == want {
+			return true
+		}
+	}
+	return false
+}
+
+// foldCase lowercases a path where the file system ignores case.
+func foldCase(s string) string {
+	if foldPathCase {
+		return strings.ToLower(s)
+	}
+	return s
 }
 
 func matchSegments(pattern, name []string) bool {
