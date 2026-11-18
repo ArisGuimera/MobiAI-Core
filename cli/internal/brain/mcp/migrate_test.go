@@ -33,3 +33,22 @@ func TestMCP_ContextTriggersMigration(t *testing.T) {
 		t.Errorf("card not created: %v", err)
 	}
 }
+
+func TestMCP_ToolsWarnAboutUnresolvedConflict(t *testing.T) {
+	client, paths, cleanup := setupClient(t)
+	defer cleanup()
+	conflicted := "# Decisions\n\n<<<<<<< HEAD\n## Use Koin\n\n- id: use-koin-20260510-123045\n- status: active\n\nx\n=======\n## Use Koin\n\n- id: use-koin-20260510-123045\n- status: active\n\nv\n>>>>>>> vieja\n"
+	if err := os.WriteFile(filepath.Join(paths.MemoriesDir, "decisions.md"), []byte(conflicted), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := client.CallTool(context.Background(), &sdkmcp.CallToolParams{
+		Name:      "mobile_context",
+		Arguments: map[string]any{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := firstTextContent(res); !strings.HasPrefix(text, "decisions.md has unresolved merge conflicts") {
+		t.Errorf("the agent must be told why the file was not migrated:\n%s", text)
+	}
+}

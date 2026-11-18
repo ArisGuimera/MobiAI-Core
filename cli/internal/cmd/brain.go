@@ -83,6 +83,9 @@ func resolveBrainRoot(c *cobra.Command) (brain.RootInfo, error) {
 // formats, with a warning on stderr.
 func migrateBrain(c *cobra.Command, paths brain.BrainPaths) {
 	rep, err := brain.Migrate(paths)
+	if len(rep.Conflicted) > 0 {
+		fmt.Fprintf(c.ErrOrStderr(), i18n.T("⚠ %s has unresolved merge conflicts: its notes stay in the old format until they are resolved.\n"), strings.Join(rep.Conflicted, ", "))
+	}
 	if err == nil && rep.ReadOnly {
 		err = rep.Err
 	}

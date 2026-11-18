@@ -70,6 +70,43 @@ The form state is kept in the Activity instead of the ViewModel.
 Move the form state to the ViewModel.
 `
 
+// A merge left decisions.md with conflict markers. Migrating it would copy
+// them into a card that then gets committed, so that file waits until the
+// conflict is resolved; the other files migrate as usual.
+func TestMigrate_WaitsForUnresolvedConflicts(t *testing.T) {
+	theirs := strings.Replace(oldDecision, "Use Koin.", "Use Koin, it works in KMP.", 1)
+	conflicted := "\n<<<<<<< HEAD" + oldDecision + "=======" + theirs + ">>>>>>> vieja\n"
+	p := oldBrain(t, t.TempDir(), map[string]string{"decisions.md": conflicted, "bugfixes.md": oldBugfixWithC5})
+	decisions := filepath.Join(p.MemoriesDir, "decisions.md")
+	before, _ := os.ReadFile(decisions)
+
+	rep, err := Migrate(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Conflicted) != 1 || rep.Conflicted[0] != "decisions.md" {
+		t.Errorf("Conflicted = %v, want [decisions.md]", rep.Conflicted)
+	}
+	if cards, _ := filepath.Glob(filepath.Join(p.MemoriesDir, "decisions", "*.md")); len(cards) != 0 {
+		t.Errorf("no card may come from a conflicted file, got %v", cards)
+	}
+	if after, _ := os.ReadFile(decisions); string(after) != string(before) {
+		t.Errorf("a conflicted file must not be touched, not even for the notice:\n%s", after)
+	}
+	if cards, _ := filepath.Glob(filepath.Join(p.MemoriesDir, "bugfixes", "*.md")); len(cards) != 1 {
+		t.Errorf("the other files still migrate; bugfix cards: %v", cards)
+	}
+
+	mustWrite(t, decisions, memoryFile("decisions.md").Template+theirs)
+	rep, err = Migrate(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Conflicted) != 0 || rep.Created != 1 {
+		t.Errorf("after the conflict is resolved the note migrates: %+v", rep)
+	}
+}
+
 // snapshot returns every file under dir keyed by slash path relative to it.
 func snapshot(t *testing.T, dir string) map[string]string {
 	t.Helper()

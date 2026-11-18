@@ -41,6 +41,24 @@ func TestBrainContext_PrintsMigrationMessage(t *testing.T) {
 	}
 }
 
+const conflictedDecisions = "# Decisions\n\n<<<<<<< HEAD\n## Use Koin\n\n- id: use-koin-20260510-123045\n- status: active\n- date: 2026-05-10\n\nx\n=======\n## Use Koin\n\n- id: use-koin-20260510-123045\n- status: active\n- date: 2026-05-10\n\nv\n>>>>>>> vieja\n"
+
+func TestBrainContext_WarnsAboutUnresolvedConflict(t *testing.T) {
+	root := setupKMPProject(t)
+	_ = runBrain(t, []string{"init", "--root", root})
+	path := filepath.Join(root, ".mobiai", "brain", "memories", "decisions.md")
+	if err := os.WriteFile(path, []byte(conflictedDecisions), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := runBrain(t, []string{"context", "--root", root})
+	if !strings.Contains(out, "decisions.md has unresolved merge conflicts") {
+		t.Errorf("the user must be told why the file was not migrated:\n%s", out)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".mobiai", "brain", "memories", "decisions", "use-koin-20260510-123045.md")); err == nil {
+		t.Error("no card may come from a file with conflict markers")
+	}
+}
+
 func TestBrainSearch_TriggersMigration(t *testing.T) {
 	root := setupKMPProject(t)
 	_ = runBrain(t, []string{"init", "--root", root})

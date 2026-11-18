@@ -38,8 +38,9 @@ func init() {
 		"  ⚠ %d until condition(s) can't be checked and will never flag their note:\n": "  ⚠ %d condición(es) until no se pueden verificar y nunca van a marcar su nota:\n",
 
 		// migrateBrain
-		"⚠ Could not write the Brain's new format (%v); reading both formats.\n":                    "⚠ No se pudo escribir el formato nuevo del Brain (%v); se leen los dos formatos.\n",
-		"Brain migrated to the new format: %d notes. Include .mobiai/brain/ in your next commit.\n": "Brain migrado al formato nuevo: %d notas. Incluí .mobiai/brain/ en tu próximo commit.\n",
+		"⚠ Could not write the Brain's new format (%v); reading both formats.\n":                           "⚠ No se pudo escribir el formato nuevo del Brain (%v); se leen los dos formatos.\n",
+		"Brain migrated to the new format: %d notes. Include .mobiai/brain/ in your next commit.\n":        "Brain migrado al formato nuevo: %d notas. Incluí .mobiai/brain/ en tu próximo commit.\n",
+		"⚠ %s has unresolved merge conflicts: its notes stay in the old format until they are resolved.\n": "⚠ %s tiene conflictos de merge sin resolver: sus notas siguen en el formato viejo hasta que se resuelvan.\n",
 
 		// init
 		"Initialize .mobiai/brain in the current project":     "Inicializa .mobiai/brain en el proyecto actual",

@@ -604,10 +604,17 @@ func handleGet(paths brain.BrainPaths) func(context.Context, *mcp.CallToolReques
 // are read from both formats.
 func migrate(paths brain.BrainPaths) string {
 	rep, err := brain.Migrate(paths)
-	if err != nil || rep.ReadOnly || !rep.Changed() {
+	if err != nil {
 		return ""
 	}
-	return fmt.Sprintf(brain.MigratedMessage, rep.Created) + "\n\n"
+	var prefix string
+	if len(rep.Conflicted) > 0 {
+		prefix = fmt.Sprintf(brain.ConflictedMessage, strings.Join(rep.Conflicted, ", ")) + "\n\n"
+	}
+	if !rep.ReadOnly && rep.Changed() {
+		prefix += fmt.Sprintf(brain.MigratedMessage, rep.Created) + "\n\n"
+	}
+	return prefix
 }
 
 // brainNotInitialized returns the standard "init me first" error in

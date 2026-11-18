@@ -81,9 +81,19 @@ func parseLegacyContent(content string) []MemoryEntry {
 // and no lost note when two entries share an id (identical copies collapse,
 // a different one gets "-<hash>" appended). The format notice is skipped.
 func loadLegacyNotes(p BrainPaths) ([]MemoryEntry, error) {
+	return loadLegacyNotesExcept(p, nil)
+}
+
+// loadLegacyNotesExcept is loadLegacyNotes without the old memories named
+// in skip, as if they had no notes (migration leaves out the ones with
+// unresolved merge conflicts).
+func loadLegacyNotesExcept(p BrainPaths, skip map[string]bool) ([]MemoryEntry, error) {
 	var notes []MemoryEntry
 	seen := map[string]string{} // id → rendered card
 	for _, mf := range MemoryFiles {
+		if skip[mf.Name] {
+			continue
+		}
 		data, err := os.ReadFile(filepath.Join(p.MemoriesDir, mf.Name))
 		if err != nil {
 			if os.IsNotExist(err) {

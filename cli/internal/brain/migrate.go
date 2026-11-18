@@ -4,11 +4,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // MigratedMessage is printed (CLI) or prepended to tool output (MCP) after
 // a migration changed files, for the user and for the agent reading it.
 const MigratedMessage = "Brain migrated to the new format: %d notes. Include .mobiai/brain/ in your next commit."
+
+// ConflictedMessage tells why an old memory was not migrated (see
+// MigrationReport.Conflicted). %s is the comma-separated file names.
+const ConflictedMessage = "%s has unresolved merge conflicts: its notes stay in the old format until they are resolved."
 
 // MigrationReport describes what Migrate did.
 type MigrationReport struct {
@@ -16,6 +21,9 @@ type MigrationReport struct {
 	Notices  []string // old memories that got the notice (or were recreated with it)
 	ReadOnly bool     // the brain could not be written; notes are read from both formats
 	Err      error    // the write error behind ReadOnly
+	// Conflicted lists old memories left untouched because they hold
+	// unresolved merge conflict markers; they migrate once resolved.
+	Conflicted []string
 }
 
 // Changed reports whether the migration touched any file.
@@ -61,7 +69,19 @@ func Migrate(p BrainPaths) (MigrationReport, error) {
 		}
 	}
 
-	legacy, err := loadLegacyNotes(p)
+	// An old memory with unresolved merge conflict markers would migrate
+	// the markers into a card that then gets committed. It waits, untouched
+	// (no cards, no notice), until the conflict is resolved.
+	conflicted := map[string]bool{}
+	for _, mf := range MemoryFiles {
+		data, err := os.ReadFile(filepath.Join(p.MemoriesDir, mf.Name))
+		if err == nil && hasConflictMarkers(string(data)) {
+			conflicted[mf.Name] = true
+			rep.Conflicted = append(rep.Conflicted, mf.Name)
+		}
+	}
+
+	legacy, err := loadLegacyNotesExcept(p, conflicted)
 	if err != nil {
 		return rep, err
 	}
@@ -84,6 +104,9 @@ func Migrate(p BrainPaths) (MigrationReport, error) {
 	}
 
 	for _, name := range noticeFiles {
+		if conflicted[name] {
+			continue
+		}
 		path := filepath.Join(p.MemoriesDir, name)
 		var updated string
 		data, err := os.ReadFile(path)
@@ -105,6 +128,22 @@ func Migrate(p BrainPaths) (MigrationReport, error) {
 		rep.Notices = append(rep.Notices, name)
 	}
 	return rep, nil
+}
+
+// hasConflictMarkers reports whether text holds the lines git leaves in a
+// file with an unresolved merge conflict. Both ends are required: a lone
+// "=======" is also a Markdown heading underline.
+func hasConflictMarkers(text string) bool {
+	var open, closed bool
+	for _, line := range strings.Split(text, "\n") {
+		switch {
+		case strings.HasPrefix(line, "<<<<<<<"):
+			open = true
+		case strings.HasPrefix(line, ">>>>>>>"):
+			closed = true
+		}
+	}
+	return open && closed
 }
 
 // sectionDir returns the card directory of a canonical section, or "" when
