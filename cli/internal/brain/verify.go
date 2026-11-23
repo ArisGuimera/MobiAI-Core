@@ -262,7 +262,7 @@ func VerifyEntry(p BrainPaths, id string, files []string, now time.Time) (*Verif
 		if files != nil {
 			updated = replaceFilesSection(updated, files)
 		}
-		if err := atomicWrite(fpath, []byte(updated)); err != nil {
+		if err := atomicWrite(fpath, []byte(withLineEnding(updated, cardLineEnding(p.Root)))); err != nil {
 			return nil, err
 		}
 		return &VerifyResult{

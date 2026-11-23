@@ -215,7 +215,8 @@ func AppendEntry(p BrainPaths, e *SaveEntry) (string, error) {
 		}
 		id = fmt.Sprintf("%s-%d", base, n)
 	}
-	if err := atomicWrite(filepath.Join(dir, id+".md"), []byte(renderCard(id, e))); err != nil {
+	card := withLineEnding(renderCard(id, e), cardLineEnding(p.Root))
+	if err := atomicWrite(filepath.Join(dir, id+".md"), []byte(card)); err != nil {
 		return "", err
 	}
 	return id, nil

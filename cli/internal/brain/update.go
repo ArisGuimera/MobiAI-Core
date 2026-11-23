@@ -72,8 +72,8 @@ func UpdateEntry(p BrainPaths, id string, opts UpdateOptions) (*UpdateResult, er
 		return nil, fmt.Errorf("nothing to update: pass at least --status, --review-after or --clear-review-after")
 	}
 
-	// A card holds the note: rewrite its metadata block in place. Cards are
-	// written back with LF only, whatever the checkout's line endings.
+	// A card holds the note: rewrite its metadata block in place, with the
+	// line endings git checks cards out with (see cardLineEnding).
 	notes, err := LoadNotes(p)
 	if err != nil {
 		return nil, err
@@ -94,7 +94,7 @@ func UpdateEntry(p BrainPaths, id string, opts UpdateOptions) (*UpdateResult, er
 		if !found {
 			break
 		}
-		if err := atomicWrite(fpath, []byte(updated)); err != nil {
+		if err := atomicWrite(fpath, []byte(withLineEnding(updated, cardLineEnding(p.Root)))); err != nil {
 			return nil, err
 		}
 		res.Section = n.Section

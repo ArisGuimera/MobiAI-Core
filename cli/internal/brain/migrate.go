@@ -91,6 +91,15 @@ func Migrate(p BrainPaths) (MigrationReport, error) {
 	if err != nil {
 		return rep, err
 	}
+	// Asked once, and only when there is something to write: Migrate runs
+	// before every command.
+	eol := ""
+	lineEnding := func() string {
+		if eol == "" {
+			eol = cardLineEnding(p.Root)
+		}
+		return eol
+	}
 	for _, n := range legacy {
 		dir := sectionDir(n.Section)
 		id := n.Get("id")
@@ -101,7 +110,7 @@ func Migrate(p BrainPaths) (MigrationReport, error) {
 		if _, err := os.Stat(path); err == nil {
 			continue
 		}
-		if err := migrationWrite(path, []byte(renderMigratedCard(n))); err != nil {
+		if err := migrationWrite(path, []byte(withLineEnding(renderMigratedCard(n), lineEnding()))); err != nil {
 			rep.ReadOnly, rep.Err = true, err
 			return rep, nil
 		}
@@ -118,7 +127,7 @@ func Migrate(p BrainPaths) (MigrationReport, error) {
 		data, err := os.ReadFile(path)
 		switch {
 		case os.IsNotExist(err):
-			updated = noticeFileContent(memoryFile(name))
+			updated = withLineEnding(noticeFileContent(memoryFile(name)), lineEnding())
 		case err != nil:
 			return rep, fmt.Errorf("read %s: %w", name, err)
 		default:
