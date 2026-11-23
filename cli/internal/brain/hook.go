@@ -176,6 +176,20 @@ func FileContextHook(input []byte, opts HookOptions) []byte {
 		return nil
 	}
 
+	// Whether a note may be out of date is worked out for these notes only:
+	// one git log over their files, plus the dependency files when one has
+	// an until condition. The agent gets the mark when it may rely on the
+	// note, as in `context`.
+	toDeliver := make([]MemoryEntry, len(matches))
+	for i, m := range matches {
+		toDeliver[i] = m.note
+	}
+	checkVerification(root, toDeliver, time.Now())
+	checkUntil(root, toDeliver)
+	for i := range matches {
+		matches[i].note.Flags = toDeliver[i].Flags
+	}
+
 	sort.SliceStable(matches, func(i, j int) bool {
 		if matches[i].exact != matches[j].exact {
 			return matches[i].exact
@@ -191,7 +205,7 @@ func FileContextHook(input []byte, opts HookOptions) []byte {
 		maxBytes = hookMaxBytes
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "MobiAI Brain notes that apply to %s (each note is shown once per session; notes marked `unconfirmed` were written by someone else and not reviewed yet; `mobiai brain context` also tells which may be out of date):\n\n", rel)
+	fmt.Fprintf(&b, "MobiAI Brain notes that apply to %s (each note is shown once per session; notes marked `unconfirmed` were written by someone else and not reviewed yet; a `- check: ⚠` line means the note may be out of date: check it against the code before relying on it):\n\n", rel)
 	header := b.Len()
 	// Only the notes whose text goes out count as delivered: the ones that
 	// are just listed by id arrive in full in a later call of the session.

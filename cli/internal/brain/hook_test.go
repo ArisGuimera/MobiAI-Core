@@ -194,6 +194,24 @@ func TestMatchAppliesTo_IgnoresCaseWhereTheFileSystemDoes(t *testing.T) {
 	}
 }
 
+// A delivered note carries its ⚠ marks, like in `context`: the agent gets
+// the note at the moment it may rely on it.
+func TestHook_PassesOnStaleMarks(t *testing.T) {
+	p := initBrainForTest(t)
+	writeCard(t, p, "bugfixes", "login-crash-20260914-163044", authCard("login-crash-20260914-163044", "Login crash"))
+	file := filepath.Join(p.Root, "app", "src", "auth", "X.kt")
+	ctx := claudeContext(t, FileContextHook(claudeInput(t, "s1", file), hookOpts(t)))
+	if !strings.Contains(ctx, "- check: ⚠ LoginViewModel.kt no longer exists") {
+		t.Errorf("a stale note must arrive with its mark:\n%s", ctx)
+	}
+
+	mustWrite(t, filepath.Join(p.Root, "app", "src", "auth", "LoginViewModel.kt"), "class A\n")
+	ctx = claudeContext(t, FileContextHook(claudeInput(t, "s2", file), hookOpts(t)))
+	if !strings.Contains(ctx, "## Login crash") || strings.Contains(ctx, "\n- check:") {
+		t.Errorf("a note with nothing to check arrives without marks:\n%s", ctx)
+	}
+}
+
 func TestHook_DoesNotMigrate(t *testing.T) {
 	root := t.TempDir()
 	p := oldBrain(t, root, map[string]string{"decisions.md": oldDecision})
@@ -256,9 +274,14 @@ func TestHook_MarksUnconfirmedOncePerSession(t *testing.T) {
 
 	orig := runGit
 	defer func() { runGit = orig }()
+	// Count the confirmation calls only: the stale check (git log over the
+	// delivered notes' files) runs on every delivery by design.
 	var calls atomic.Int32
 	runGit = func(dir, stdin string, args ...string) (string, error) {
-		calls.Add(1)
+		joined := strings.Join(args, " ")
+		if !strings.Contains(joined, verifyLogFormat) && !strings.Contains(joined, "check-ignore") {
+			calls.Add(1)
+		}
 		return orig(dir, stdin, args...)
 	}
 	opts := hookOpts(t)
@@ -275,7 +298,7 @@ func TestHook_MarksUnconfirmedOncePerSession(t *testing.T) {
 		t.Errorf("second call lost the mark:\n%s", ctx)
 	}
 	if n := calls.Load(); n != first {
-		t.Errorf("later calls in the session must not run git again (%d extra calls)", n-first)
+		t.Errorf("later calls in the session must not check confirmation again (%d extra calls)", n-first)
 	}
 }
 

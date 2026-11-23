@@ -605,7 +605,7 @@ It doesn't pause the flow. The user decides whether to detour into `brain promot
 
 ### Per-file delivery: the `PostToolUse` hook
 
-The `core` plugin also registers a hook that runs after the agent reads or edits a file (Claude Code: `PostToolUse` on `Read|Edit|Write`; Cursor: `postToolUse` on `Read|Write`). It calls `mobiai brain hook file-context`, which hands the agent, next to the tool result, the notes whose folders contain that file (taken from `### Files`, or from `paths:`). Each note is delivered at most once per session, up to about 4 KB per call; notes that don't fit are listed by id. It never writes the Brain, and it stays silent when there's no Brain or mobiai is older than 0.3. Other tools rely on the `applies to` folders in `context`'s index.
+The `core` plugin also registers a hook that runs after the agent reads or edits a file (Claude Code: `PostToolUse` on `Read|Edit|Write`; Cursor: `postToolUse` on `Read|Write`). It calls `mobiai brain hook file-context`, which hands the agent, next to the tool result, the notes whose folders contain that file (taken from `### Files`, or from `paths:`). Notes that name the file itself come first, and each arrives with its ⚠ marks. Each note is delivered in full at most once per session, up to about 4 KB per call; notes that don't fit are listed by id and arrive in full on a later call. It never writes the Brain, and it stays silent when there's no Brain or mobiai is older than 0.3. Other tools rely on the `applies to` folders in `context`'s index.
 
 Other skills that could integrate in the future: `mobiai-crashlytics` (recurrent crashes → `save bugfix`), `mobiai-mobile-planning` (plans with embedded decisions → `save decision`).
 
