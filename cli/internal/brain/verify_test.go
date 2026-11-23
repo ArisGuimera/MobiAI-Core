@@ -84,6 +84,24 @@ func TestStale_FileDeleted(t *testing.T) {
 	}
 }
 
+// A file git ignores is missing in every clone by design (a local design
+// doc, say): flagging it would mark the note stale for everyone but its
+// author. A tracked file that was deleted is still flagged.
+func TestStale_GitignoredFileIsNotMissing(t *testing.T) {
+	root, p := gitBrain(t)
+	mustWrite(t, filepath.Join(root, ".gitignore"), ".ia-docs/\n")
+	commitAt(t, root, "2026-09-01", "ignore local docs")
+	writeCard(t, p, "bugfixes", "ignored-20260901-000000", cardWithFiles("ignored-20260901-000000", "2026-12-01", ".ia-docs/designs/design.md"))
+	writeCard(t, p, "bugfixes", "gone-20260901-000000", cardWithFiles("gone-20260901-000000", "2026-12-01", "app/Gone.kt"))
+	w := warningsOf(t, p, indexNow)
+	if len(w["ignored-20260901-000000"]) != 0 {
+		t.Errorf("a gitignored file must not be flagged as missing, got %v", w["ignored-20260901-000000"])
+	}
+	if got := w["gone-20260901-000000"]; len(got) != 1 || got[0] != "⚠ Gone.kt no longer exists" {
+		t.Errorf("a missing file git doesn't ignore is still flagged, got %v", got)
+	}
+}
+
 func TestStale_NoFilesThreeMonthRule(t *testing.T) {
 	p := initBrainForTest(t)
 	writeCard(t, p, "decisions", "old-20260801-000000", decisionCard("Old", "old-20260801-000000", "2026-08-01", "active", 10))

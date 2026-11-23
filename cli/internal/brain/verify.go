@@ -77,6 +77,13 @@ func checkVerification(root string, notes []MemoryEntry, now time.Time) {
 	}
 
 	latest := lastChangeDays(root, files, oldest)
+	missing := map[string]bool{}
+	for f := range files {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(f))); err != nil {
+			missing[f] = true
+		}
+	}
+	ignored := gitIgnored(root, missing)
 	for _, i := range withFiles {
 		n := &notes[i]
 		ver := verifiedDay(*n)
@@ -84,7 +91,10 @@ func checkVerification(root string, notes []MemoryEntry, now time.Time) {
 		for _, f := range n.Files {
 			f = cleanRepoPath(f)
 			var w string
-			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(f))); err != nil {
+			if missing[f] {
+				if ignored[f] {
+					continue
+				}
 				w = "⚠ " + path.Base(f) + missingFileSuffix
 			} else if changedAfter(latest, f, ver) {
 				w = "⚠ " + path.Base(f) + " changed since verification"
@@ -95,6 +105,29 @@ func checkVerification(root string, notes []MemoryEntry, now time.Time) {
 			}
 		}
 	}
+}
+
+// gitIgnored returns which of the given repo-relative paths git ignores,
+// in one `git check-ignore` call (none when the set is empty or there is
+// no git). A file git ignores is missing in every clone by design, so it
+// doesn't count as "no longer exists".
+func gitIgnored(root string, paths map[string]bool) map[string]bool {
+	ignored := map[string]bool{}
+	if len(paths) == 0 {
+		return ignored
+	}
+	var in strings.Builder
+	for f := range paths {
+		in.WriteString(f + "\n")
+	}
+	// Exit status 1 just means "none ignored": the output is what counts.
+	out, _ := runGit(root, in.String(), "-c", "core.quotePath=false", "check-ignore", "--stdin")
+	for _, line := range strings.Split(out, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			ignored[cleanRepoPath(line)] = true
+		}
+	}
+	return ignored
 }
 
 // verifiedDay is the note's `verified` date, or its `date` for notes that
