@@ -141,11 +141,18 @@ func TestSimilarTitles(t *testing.T) {
 		want bool
 	}{
 		{"Login crash on screen rotation", "Login crash on rotation of the screen", true},
-		{"Use Koin as DI", "Use Hilt as DI", true},
 		{"Login crash on rotation", "Login button color", false},
-		{"Firebase", "Firebase", true},
 		{"Usar Koin para la inyección", "Usar Koin en la inyección de dependencias", true},
+		{"Crash al rotar la pantalla", "Crash al rotar la pantalla de login", true},
 		{"Checkout", "Login", false},
+		// Two shared words are not enough, even over 60% (0.3 field test:
+		// these short titles were stopped as similar).
+		{"Workaround futuro de prueba", "Workaround de prueba", false},
+		{"Use Koin as DI", "Use Hilt as DI", false},
+		{"Usar Koin", "Usar Koin siempre", false},
+		// The same words are always a duplicate, however few.
+		{"Firebase", "Firebase", true},
+		{"Usar Koin", "usar koin", true},
 	}
 	for _, c := range cases {
 		if got := similarTitles(c.a, c.b); got != c.want {

@@ -48,8 +48,14 @@ func titleWords(title string) []string {
 	return out
 }
 
-// similarTitles reports whether two titles share at least 60% of their
-// meaningful words (counted over the longer one).
+// similarMinShared is how many meaningful words two different titles must
+// share to count as similar: with short titles two generic words already
+// reach 60% ("Workaround de prueba" vs "Workaround futuro de prueba").
+const similarMinShared = 3
+
+// similarTitles reports whether two titles have the same meaningful words,
+// or share at least similarMinShared of them and 60% (counted over the
+// longer one).
 func similarTitles(a, b string) bool {
 	wa, wb := titleWords(a), titleWords(b)
 	if len(wa) == 0 || len(wb) == 0 {
@@ -69,7 +75,10 @@ func similarTitles(a, b string) bool {
 	if len(wb) > longest {
 		longest = len(wb)
 	}
-	return float64(common) >= similarThreshold*float64(longest)
+	if common == longest {
+		return true // the same words
+	}
+	return common >= similarMinShared && float64(common) >= similarThreshold*float64(longest)
 }
 
 // findSimilar returns the first active (or temporary) note in section whose

@@ -202,7 +202,7 @@ Cuatro subcomandos: `decision`, `bugfix`, `testing`, `knowledge`. Cada uno escri
 
 **`knowledge`** guarda cómo se comportan la app y los servicios con los que habla: happy paths, respuestas y códigos de error del servidor, comportamiento de SDKs y de terceros. Guarda solo lo que no se ve leyendo el código: "el servidor devuelve 409 si el pedido está cerrado" va; "la función X hace Y" no va.
 
-**Un título parecido frena el guardado.** Si en la sección ya hay una nota activa cuyo título comparte el 60% o más de sus palabras, `save` no escribe nada y responde `A similar note already exists: <id> "<title>". Edit that note file, pass --supersedes <id> to replace it, or pass --new to save a separate note.`
+**Un título parecido frena el guardado.** Si en la sección ya hay una nota activa cuyo título tiene las mismas palabras, o comparte al menos 3 y el 60% o más (las palabras cortas como "the" o "de" no cuentan), `save` no escribe nada y responde `A similar note already exists: <id> "<title>". Edit that note file, pass --supersedes <id> to replace it, or pass --new to save a separate note.`
 
 Ejemplo:
 

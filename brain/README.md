@@ -202,7 +202,7 @@ Four subcommands: `decision`, `bugfix`, `testing`, `knowledge`. Each writes the 
 
 **`knowledge`** stores how the app and the services it talks to behave: happy paths, server answers and error codes, SDK and third-party behavior. Save only what you can't learn by reading the code: "the server returns 409 when the order is closed" belongs here; "function X does Y" does not.
 
-**Similar titles stop the save.** If the section already has an active note whose title shares 60% or more of its words, `save` writes nothing and answers `A similar note already exists: <id> "<title>". Edit that note file, pass --supersedes <id> to replace it, or pass --new to save a separate note.`
+**Similar titles stop the save.** If the section already has an active note whose title has the same words, or shares at least 3 of them and 60% or more (short words like "the" or "de" don't count), `save` writes nothing and answers `A similar note already exists: <id> "<title>". Edit that note file, pass --supersedes <id> to replace it, or pass --new to save a separate note.`
 
 Example:
 
