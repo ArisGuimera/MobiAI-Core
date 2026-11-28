@@ -17,10 +17,17 @@ import (
 // shape, parsed back. Used by `context` filtering and `search` so we
 // don't have to grep raw markdown.
 type MemoryEntry struct {
-	File  string            // basename, e.g. "decisions.md"
+	File  string            // basename: "decisions.md" (old format) or "<id>.md" (card)
 	Title string            // H2 text (without the leading "## ")
 	Meta  map[string]string // id/type/status/platform/area/date/review_after/...
 	Body  string            // everything after metadata, before next entry
+
+	Section string   // canonical section (decisions, bugfixes, ...)
+	Path    string   // path relative to the project root, with "/" separators
+	Legacy  bool     // true when the note comes from an old single-file memory
+	Files   []string // paths listed under "### Files" in the body
+
+	Flags NoteFlags // computed on read (see annotateNotes)
 }
 
 // Get returns the metadata value for key, or "" if missing.
@@ -135,35 +142,48 @@ func parseMetaLine(line string) (string, string, bool) {
 	return key, val, true
 }
 
-// ParseAllMemories returns the parsed entries for every memory file
-// known to the brain, keyed by canonical section name (decisions,
-// bugfixes, testing, integrations, releases). Files that don't exist
-// resolve to empty slices.
+// ParseAllMemories returns every note known to the brain (cards plus
+// old single-file entries, see LoadNotes), keyed by canonical section name
+// (decisions, bugfixes, testing, integrations, releases). Sections without
+// notes resolve to empty slices.
 func ParseAllMemories(p BrainPaths) (map[string][]MemoryEntry, error) {
-	out := make(map[string][]MemoryEntry, len(MemoryFiles))
-	for _, mf := range MemoryFiles {
-		section := canonicalSection(mf.Name)
-		entries, err := ParseMemoryFile(filepath.Join(p.MemoriesDir, mf.Name))
-		if err != nil {
-			return nil, err
-		}
-		out[section] = entries
+	notes, err := LoadNotes(p)
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	return groupBySection(notes), nil
 }
 
 // canonicalSection maps a memory filename to the lowercase section name
-// used by filters and CLI flags (e.g. "decisions.md" → "decisions").
+// used by filters and CLI flags (e.g. "decisions.md" → "decisions",
+// "integrations.md" → "knowledge").
 func canonicalSection(filename string) string {
+	for _, mf := range MemoryFiles {
+		if mf.Name == filename && mf.Section != "" {
+			return mf.Section
+		}
+	}
 	return strings.TrimSuffix(filename, ".md")
 }
 
-// sectionForFile is the reverse of canonicalSection. Returns "" if the
+// sectionAliases maps old section names to their 0.3 name.
+var sectionAliases = map[string]string{"integrations": "knowledge"}
+
+// normalizeSection lowercases a section name and resolves aliases.
+func normalizeSection(section string) string {
+	s := strings.ToLower(strings.TrimSpace(section))
+	if alias, ok := sectionAliases[s]; ok {
+		return alias
+	}
+	return s
+}
+
+// fileForSection is the reverse of canonicalSection. Returns "" if the
 // section name doesn't correspond to any known memory file.
 func fileForSection(section string) string {
-	want := strings.ToLower(strings.TrimSpace(section)) + ".md"
+	want := normalizeSection(section)
 	for _, mf := range MemoryFiles {
-		if mf.Name == want {
+		if canonicalSection(mf.Name) == want {
 			return mf.Name
 		}
 	}

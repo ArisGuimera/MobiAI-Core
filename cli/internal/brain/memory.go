@@ -13,6 +13,12 @@ type MemoryFile struct {
 	Title       string // human-readable section title
 	ContextHead string // section heading printed by `brain context`
 	Template    string // initial content written by `brain init`
+	// Dir is the card directory under memories/ (one file per note).
+	// Empty for sections that only exist in the old single-file format.
+	Dir string
+	// Section is the canonical section name when it differs from the old
+	// filename (integrations.md feeds the knowledge section).
+	Section string
 }
 
 // MemoryFiles is the canonical list of memory categories. Phase 1 ships
@@ -23,24 +29,32 @@ var MemoryFiles = []MemoryFile{
 		Title:       "Architecture Decisions",
 		ContextHead: "## Architecture Decisions",
 		Template:    decisionsTemplate,
+		Dir:         "decisions",
 	},
 	{
 		Name:        "bugfixes.md",
 		Title:       "Known Bugfixes",
 		ContextHead: "## Known Bugfixes",
 		Template:    bugfixesTemplate,
+		Dir:         "bugfixes",
 	},
 	{
 		Name:        "testing.md",
 		Title:       "Testing Patterns",
 		ContextHead: "## Testing Patterns",
 		Template:    testingTemplate,
+		Dir:         "testing",
 	},
 	{
+		// How the app and the services it talks to behave. Replaces the
+		// reserved integrations section: notes written by hand in
+		// integrations.md migrate to knowledge/.
 		Name:        "integrations.md",
-		Title:       "Integrations",
-		ContextHead: "## Integrations",
+		Section:     "knowledge",
+		Title:       "Knowledge",
+		ContextHead: "## Knowledge",
 		Template:    integrationsTemplate,
+		Dir:         "knowledge",
 	},
 	{
 		Name:        "releases.md",
@@ -50,25 +64,34 @@ var MemoryFiles = []MemoryFile{
 	},
 }
 
-// EnsureMemoryFiles writes any missing memory file with its template.
-// Existing files are left untouched (idempotent — `brain init` may run
-// many times). Returns the list of files actually created.
+// EnsureMemoryFiles creates the card directories and any missing old
+// single-file memory that carries the format notice (decisions.md,
+// bugfixes.md, testing.md), holding only its heading and the notice. Those
+// files exist so a teammate on 0.2.x sees the notice instead of an empty
+// brain. Existing files are left untouched (idempotent — `brain init` may
+// run many times). Returns the list of files actually created.
 func EnsureMemoryFiles(p BrainPaths) ([]string, error) {
-	if err := os.MkdirAll(p.MemoriesDir, 0o755); err != nil {
-		return nil, fmt.Errorf("create %s: %w", p.MemoriesDir, err)
+	for _, mf := range MemoryFiles {
+		if mf.Dir == "" {
+			continue
+		}
+		dir := filepath.Join(p.MemoriesDir, mf.Dir)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, fmt.Errorf("create %s: %w", dir, err)
+		}
 	}
 	var created []string
-	for _, mf := range MemoryFiles {
-		path := filepath.Join(p.MemoriesDir, mf.Name)
+	for _, name := range noticeFiles {
+		path := filepath.Join(p.MemoriesDir, name)
 		if _, err := os.Stat(path); err == nil {
 			continue
 		} else if !os.IsNotExist(err) {
 			return created, fmt.Errorf("stat %s: %w", path, err)
 		}
-		if err := os.WriteFile(path, []byte(mf.Template), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(noticeFileContent(memoryFile(name))), 0o644); err != nil {
 			return created, fmt.Errorf("write %s: %w", path, err)
 		}
-		created = append(created, mf.Name)
+		created = append(created, name)
 	}
 	return created, nil
 }

@@ -5,8 +5,44 @@ func init() {
 		// ── internal/cmd/brain.go ────────────────────────────────────────────
 		// root + brainCommonFlags
 		"Per-project memory for mobile agents": "Memoria por proyecto para agentes mobile",
-		"MobiAI Brain stores living per-project context: detected stack, decisions, bugfixes, testing patterns and integrations. Lives at <repo>/.mobiai/brain/ — separate from the CLI's global state.": "MobiAI Brain guarda contexto vivo por proyecto: stack detectado, decisiones, bugfixes, patrones de testing e integraciones. Vive en <repo>/.mobiai/brain/ — separado del estado global de la CLI.",
+		"MobiAI Brain stores living per-project context: detected stack, decisions, bugfixes, testing patterns and knowledge about how the app and its services behave. Lives at <repo>/.mobiai/brain/ — separate from the CLI's global state.": "MobiAI Brain guarda contexto vivo por proyecto: stack detectado, decisiones, bugfixes, patrones de testing y conocimiento sobre cómo se comportan la app y sus servicios. Vive en <repo>/.mobiai/brain/ — separado del estado global de la CLI.",
 		"project path (default: detected from cwd)": "ruta del proyecto (default: detectado desde el cwd)",
+
+		// show
+		"Print the full text of one note": "Imprime el texto completo de una nota",
+		"Prints the note with the given id as Markdown. When `brain context` lists a note in its index, use this to read it if you can't open the note file directly.": "Imprime como Markdown la nota con el id dado. Cuando `brain context` lista una nota en su índice, usalo para leerla si no podés abrir el archivo de la nota.",
+
+		// verify
+		"Mark a note as checked against the current code": "Marca una nota como revisada contra el código actual",
+		"Sets the note's verified date to today, after you checked that it still matches the code. Use it on notes that `brain context` or `brain review` flag with ⚠. With --files, also replaces the note's list of files.": "Pone la fecha verified de la nota en hoy, después de revisar que sigue coincidiendo con el código. Usalo en las notas que `brain context` o `brain review` marcan con ⚠. Con --files también reemplaza la lista de archivos de la nota.",
+		"replace the note's files with these, comma-separated (optional)": "reemplaza los archivos de la nota por estos, separados por coma (opcional)",
+		"✓ %s verified (%s)\n": "✓ %s verificada (%s)\n",
+		"A file that no longer exists is not cleared by verify alone: if it moved or was deleted, update the note's list with `mobiai brain verify <id> --files <paths>`.\n\n": "Un archivo que ya no existe no se limpia solo con verify: si se movió o se borró, actualizá la lista de la nota con `mobiai brain verify <id> --files <rutas>`.\n\n",
+		"\n⚠ %d note(s) may be out of date. Check them against the code, then run `mobiai brain verify <id>` (or fix or deprecate them):\n\n":                                  "\n⚠ %d nota(s) pueden estar desactualizadas. Revisalas contra el código y después corré `mobiai brain verify <id>` (o corregilas o pasalas a deprecated):\n\n",
+
+		// hook
+		"Commands called by agent hooks (internal)":                    "Comandos que llaman los hooks de los agentes (uso interno)",
+		"Print the Brain notes for the file in a hook payload (stdin)": "Imprime las notas del Brain para el archivo de un payload de hook (stdin)",
+		"Reads a PostToolUse hook payload (Claude Code or Cursor) on stdin and prints the hook output that hands the agent the Brain notes for that file's folder, each note once per session. Never migrates the Brain and never fails: on any problem it prints nothing.": "Lee por stdin un payload de hook PostToolUse (Claude Code o Cursor) e imprime la salida del hook que le entrega al agente las notas del Brain para la carpeta de ese archivo, cada nota una vez por sesión. Nunca migra el Brain y nunca falla: ante cualquier problema no imprime nada.",
+
+		// relations + crash
+		"ids of the notes this one replaces, comma-separated (optional)":                                                                    "ids de las notas que esta reemplaza, separados por coma (opcional)",
+		"save even if a note with a similar title already exists":                                                                           "guardar aunque ya exista una nota con un título parecido",
+		"crash signatures this fix solves: Crashlytics issue id, Sentry fingerprint or exception signature, comma-separated (optional)":     "firmas de los crashes que resuelve este fix: issue ID de Crashlytics, fingerprint de Sentry o firma de la excepción, separadas por coma (opcional)",
+		"find bugfixes for a crash signature (Crashlytics issue id, Sentry fingerprint or exception signature); the query becomes optional": "busca bugfixes por firma de crash (issue ID de Crashlytics, fingerprint de Sentry o firma de la excepción); la consulta pasa a ser opcional",
+
+		// until + doctor
+		"<dependency>@<version>: the note holds while the project uses a lower version, comma-separated (optional)": "<dependencia>@<versión>: la nota vale mientras el proyecto use una versión menor, separadas por coma (opcional)",
+		"Brain:":                             "Brain:",
+		"  ⚠ could not read the Brain: %v\n": "  ⚠ no se pudo leer el Brain: %v\n",
+		"  ✓ every until condition can be checked":                                     "  ✓ todas las condiciones until se pueden verificar",
+		"  ⚠ %d until condition(s) can't be checked and will never flag their note:\n": "  ⚠ %d condición(es) until no se pueden verificar y nunca van a marcar su nota:\n",
+
+		// migrateBrain
+		"⚠ Could not write the Brain's new format (%v); reading both formats.\n":                           "⚠ No se pudo escribir el formato nuevo del Brain (%v); se leen los dos formatos.\n",
+		"Brain migrated to the new format: %d notes. Include .mobiai/brain/ in your next commit.\n":        "Brain migrado al formato nuevo: %d notas. Incluí .mobiai/brain/ en tu próximo commit.\n",
+		"Brain migrated to the new format: 1 note. Include .mobiai/brain/ in your next commit.\n":          "Brain migrado al formato nuevo: 1 nota. Incluí .mobiai/brain/ en tu próximo commit.\n",
+		"⚠ %s has unresolved merge conflicts: its notes stay in the old format until they are resolved.\n": "⚠ %s tiene conflictos de merge sin resolver: sus notas siguen en el formato viejo hasta que se resuelvan.\n",
 
 		// init
 		"Initialize .mobiai/brain in the current project":     "Inicializa .mobiai/brain en el proyecto actual",
@@ -26,7 +62,7 @@ func init() {
 		// context
 		"Print the Brain's Markdown context (config + scan + memories)": "Imprime el contexto Markdown del Brain (config + scan + memorias)",
 		"Prints the Brain context as Markdown. Without flags, dumps everything. With --section, --platform, --status or --area, filters memory entries so only what's relevant appears (useful as the brain grows).": "Imprime el contexto del Brain como Markdown. Sin flags, vuelca todo. Con --section, --platform, --status o --area filtra entradas de las memorias para que solo aparezca lo relevante (útil cuando el brain crece).",
-		"limit sections to render (stack,rules,decisions,bugfixes,testing,integrations,releases,warnings). Repeatable or comma-separated.":                                                                           "limita las secciones a renderizar (stack,rules,decisions,bugfixes,testing,integrations,releases,warnings). Repetible o coma-separado.",
+		"limit sections to render (stack,rules,decisions,bugfixes,testing,knowledge,releases,warnings; integrations = knowledge). Repeatable or comma-separated.":                                                    "limita las secciones a renderizar (stack,rules,decisions,bugfixes,testing,knowledge,releases,warnings; integrations = knowledge). Repetible o coma-separado.",
 		"filter entries by platform (android|ios|shared|kmp|flutter|react-native)":                                                                                                                                   "filtra entradas por platform (android|ios|shared|kmp|flutter|react-native)",
 		"filter entries by status (active|temporary|deprecated)":                                                                                                                                                     "filtra entradas por status (active|temporary|deprecated)",
 		"filter entries whose area contains this string (substring)":                                                                                                                                                 "filtra entradas cuyo area contenga este string (substring)",
@@ -68,10 +104,12 @@ func init() {
 
 		// save
 		"Save an entry into the Brain's memories": "Guardar una entrada en las memorias del Brain",
-		"Appends a structured entry to the matching memory file. Requires the Brain to be initialized in the project (run `mobiai brain init` first).": "Añade una entrada estructurada al archivo de memoria correspondiente. Requiere que el Brain esté inicializado en el proyecto (corré `mobiai brain init` primero).",
-		"Save an architecture decision":                          "Guardar una decisión de arquitectura",
-		"Save a bugfix or workaround":                            "Guardar un bugfix o workaround",
-		"Save a reusable testing pattern":                        "Guardar un patrón de testing reusable",
+		"Writes a structured entry as its own note file under .mobiai/brain/memories/<section>/. Requires the Brain to be initialized in the project (run `mobiai brain init` first).": "Escribe una entrada estructurada como su propio archivo de nota en .mobiai/brain/memories/<sección>/. Requiere que el Brain esté inicializado en el proyecto (corré `mobiai brain init` primero).",
+		"Save an architecture decision":                   "Guardar una decisión de arquitectura",
+		"Save a bugfix or workaround":                     "Guardar un bugfix o workaround",
+		"Save a reusable testing pattern":                 "Guardar un patrón de testing reusable",
+		"Save how the app or an external service behaves": "Guardar cómo se comporta la app o un servicio externo",
+		"Saves knowledge about how the app and the services it talks to behave: happy paths of the flows, server answers and error codes, SDK and third-party behavior. Save only what you can't learn by reading the code: \"the server returns 409 when the order is closed\" belongs here; \"function X does Y\" does not.": "Guarda conocimiento sobre cómo se comportan la app y los servicios con los que habla: happy paths de los flujos, respuestas y códigos de error del servidor, comportamiento de SDKs y de terceros. Guardá solo lo que no se ve leyendo el código: \"el servidor devuelve 409 si el pedido está cerrado\" va; \"la función X hace Y\" no va.",
 		"short entry title (required)":                           "título corto de la entrada (requerido)",
 		"android|ios|shared|kmp|flutter|react-native (optional)": "android|ios|shared|kmp|flutter|react-native (opcional)",
 		"project area (free-form, optional)":                     "área del proyecto (libre, opcional)",

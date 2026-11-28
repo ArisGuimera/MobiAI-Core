@@ -49,7 +49,7 @@ func registerTools(server *mcp.Server, paths brain.BrainPaths) {
 		Name: "mobile_context",
 		Description: "Read the per-project MobiAI Brain context: project rules, detected " +
 			"mobile stack (Android/iOS/KMP/Flutter/RN + libraries), and saved memories " +
-			"(decisions, bugfixes, testing patterns, integrations, releases). " +
+			"(decisions, bugfixes, testing patterns, knowledge, releases). " +
 			"Optional filters narrow which sections and entries appear so you don't " +
 			"have to dump the whole brain. Call this before proposing architecture, " +
 			"integration or testing changes.",
@@ -101,6 +101,23 @@ func registerTools(server *mcp.Server, paths brain.BrainPaths) {
 	}, handleBump(paths))
 
 	mcp.AddTool(server, &mcp.Tool{
+		Name: "mobile_verify",
+		Description: "Mark a brain note as checked against the current code: sets its " +
+			"`verified` date to today, and optionally replaces its files. Use it when " +
+			"mobile_context or mobile_review flags a note with ⚠ (its files changed, " +
+			"no longer exist, or it wasn't verified in 3+ months) and you confirmed it " +
+			"still holds. If it no longer holds, fix the note or deprecate it with " +
+			"mobile_promote instead.",
+	}, handleVerify(paths))
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "mobile_get",
+		Description: "Return the full Markdown of one brain note by id. When mobile_context " +
+			"is in index mode it lists most notes as one line with their id and file; " +
+			"read the file directly if you can, or call this tool to get its text.",
+	}, handleGet(paths))
+
+	mcp.AddTool(server, &mcp.Tool{
 		Name: "mobile_save_decision",
 		Description: "Save an architecture decision to the brain (decisions.md). Use for " +
 			"library/pattern choices, project-wide conventions, or tradeoffs that took " +
@@ -122,4 +139,13 @@ func registerTools(server *mcp.Server, paths brain.BrainPaths) {
 			"for non-obvious mobile-specific patterns: async/lifecycle timing, " +
 			"platform quirks, flaky-test workarounds, fixture setups.",
 	}, handleSaveTesting(paths))
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "mobile_save_knowledge",
+		Description: "Save knowledge about how the app and the services it talks to behave " +
+			"(memories/knowledge/): happy paths of the flows, server answers and error codes, " +
+			"SDK and third-party behavior. Save only what you can't learn by reading the code: " +
+			"\"the server returns 409 when the order is closed\" belongs here; \"function X " +
+			"does Y\" does not.",
+	}, handleSaveKnowledge(paths))
 }

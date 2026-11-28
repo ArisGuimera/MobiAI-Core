@@ -2,11 +2,13 @@ package cmd
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
@@ -26,7 +28,7 @@ func NewBrainCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "brain",
 		Short: i18n.T("Per-project memory for mobile agents"),
-		Long: i18n.T("MobiAI Brain stores living per-project context: detected stack, decisions, bugfixes, testing patterns and integrations. Lives at <repo>/.mobiai/brain/ — separate from the CLI's global state."),
+		Long: i18n.T("MobiAI Brain stores living per-project context: detected stack, decisions, bugfixes, testing patterns and knowledge about how the app and its services behave. Lives at <repo>/.mobiai/brain/ — separate from the CLI's global state."),
 	}
 	root.AddCommand(
 		newBrainInitCmd(),
@@ -37,6 +39,9 @@ func NewBrainCmd() *cobra.Command {
 		newBrainReviewCmd(),
 		newBrainPromoteCmd(),
 		newBrainBumpCmd(),
+		newBrainShowCmd(),
+		newBrainVerifyCmd(),
+		newBrainHookCmd(),
 		newBrainMCPCmd(),
 		newBrainInstallMCPCmd(),
 	)
@@ -69,6 +74,32 @@ func resolveBrainRoot(c *cobra.Command) (brain.RootInfo, error) {
 		return brain.RootInfo{}, fmt.Errorf("getwd: %w", err)
 	}
 	return brain.FindProjectRoot(cwd)
+}
+
+// migrateBrain brings an old brain to the card format before a command
+// reads or writes it (see brain.Migrate). When files changed, the first
+// line of output says so — for the user and for the agent reading it. A
+// brain that can't be written keeps working: notes are read from both
+// formats, with a warning on stderr.
+func migrateBrain(c *cobra.Command, paths brain.BrainPaths) {
+	rep, err := brain.Migrate(paths)
+	if len(rep.Conflicted) > 0 {
+		fmt.Fprintf(c.ErrOrStderr(), i18n.T("⚠ %s has unresolved merge conflicts: its notes stay in the old format until they are resolved.\n"), strings.Join(rep.Conflicted, ", "))
+	}
+	if err == nil && rep.ReadOnly {
+		err = rep.Err
+	}
+	if err != nil {
+		fmt.Fprintf(c.ErrOrStderr(), i18n.T("⚠ Could not write the Brain's new format (%v); reading both formats.\n"), err)
+		return
+	}
+	switch {
+	case !rep.Changed():
+	case rep.Created == 1:
+		fmt.Fprint(c.OutOrStdout(), i18n.T("Brain migrated to the new format: 1 note. Include .mobiai/brain/ in your next commit.\n"))
+	default:
+		fmt.Fprintf(c.OutOrStdout(), i18n.T("Brain migrated to the new format: %d notes. Include .mobiai/brain/ in your next commit.\n"), rep.Created)
+	}
 }
 
 func newBrainInitCmd() *cobra.Command {
@@ -132,6 +163,7 @@ func runBrainInit(c *cobra.Command, _ []string) error {
 	} else {
 		fmt.Fprintln(out, i18n.T("= memories already exist (not overwritten)"))
 	}
+	migrateBrain(c, paths)
 	fmt.Fprintln(out, "")
 	fmt.Fprintln(out, i18n.T("Next step: `mobiai brain scan` to detect the stack."))
 	return nil
@@ -157,6 +189,7 @@ func runBrainScan(c *cobra.Command, _ []string) error {
 	if !paths.Exists() {
 		return fmt.Errorf("could not find .mobiai/brain/config.json in %s. Run `mobiai brain init` first", info.Path)
 	}
+	migrateBrain(c, paths)
 
 	fmt.Fprintf(out, i18n.T("Scanning %s ...\n"), info.Path)
 	scan, err := brain.ScanProject(info.Path)
@@ -230,7 +263,7 @@ func newBrainContextCmd() *cobra.Command {
 	}
 	brainCommonFlags(c)
 	c.Flags().StringSlice("section", nil,
-		i18n.T("limit sections to render (stack,rules,decisions,bugfixes,testing,integrations,releases,warnings). Repeatable or comma-separated."))
+		i18n.T("limit sections to render (stack,rules,decisions,bugfixes,testing,knowledge,releases,warnings; integrations = knowledge). Repeatable or comma-separated."))
 	c.Flags().String("platform", "",
 		i18n.T("filter entries by platform (android|ios|shared|kmp|flutter|react-native)"))
 	c.Flags().String("status", "",
@@ -249,6 +282,7 @@ func runBrainContext(c *cobra.Command, _ []string) error {
 	if !paths.Exists() {
 		return fmt.Errorf("could not find .mobiai/brain/config.json in %s. Run `mobiai brain init` first", info.Path)
 	}
+	migrateBrain(c, paths)
 	cfg, err := brain.LoadConfig(paths)
 	if err != nil {
 		return err
@@ -278,10 +312,10 @@ func newBrainSearchCmd() *cobra.Command {
 		Use:   "search <query>",
 		Short: i18n.T("Free-text search across Brain memories"),
 		Long: i18n.T("Performs a case-insensitive match against the title and body of each memory entry. The --platform/--status/--area flags filter results with AND semantics."),
-		Args: cobra.MinimumNArgs(1),
 		RunE: runBrainSearch,
 	}
 	brainCommonFlags(c)
+	c.Flags().String("crash", "", i18n.T("find bugfixes for a crash signature (Crashlytics issue id, Sentry fingerprint or exception signature); the query becomes optional"))
 	c.Flags().String("platform", "", i18n.T("limit to entries with this platform"))
 	c.Flags().String("status", "", i18n.T("limit to entries with this status"))
 	c.Flags().String("area", "", i18n.T("limit to entries whose area contains this string"))
@@ -299,6 +333,12 @@ func runBrainSearch(c *cobra.Command, args []string) error {
 		return fmt.Errorf("brain not initialized in %s — run `mobiai brain init` first", info.Path)
 	}
 	query := strings.Join(args, " ")
+	crash, _ := c.Flags().GetString("crash")
+	crash = strings.TrimSpace(crash)
+	if strings.TrimSpace(query) == "" && crash == "" {
+		return fmt.Errorf("a query is required (or --crash)")
+	}
+	migrateBrain(c, paths)
 	platform, _ := c.Flags().GetString("platform")
 	status, _ := c.Flags().GetString("status")
 	area, _ := c.Flags().GetString("area")
@@ -306,9 +346,13 @@ func runBrainSearch(c *cobra.Command, args []string) error {
 		Platform: platform,
 		Status:   status,
 		Area:     area,
+		Crash:    crash,
 	})
 	if err != nil {
 		return err
+	}
+	if query == "" {
+		query = crash
 	}
 	if len(hits) == 0 {
 		fmt.Fprintf(out, i18n.T("No results for %q.\n"), query)
@@ -334,6 +378,9 @@ func runBrainSearch(c *cobra.Command, args []string) error {
 		}
 		if id := h.Entry.Get("id"); id != "" {
 			fmt.Fprintf(out, "    id: %s\n", id)
+		}
+		if h.Entry.Path != "" {
+			fmt.Fprintf(out, "    file: %s\n", h.Entry.Path)
 		}
 		fmt.Fprintln(out)
 	}
@@ -378,6 +425,7 @@ func runBrainReview(c *cobra.Command, _ []string) error {
 	if !paths.Exists() {
 		return fmt.Errorf("brain not initialized in %s — run `mobiai brain init` first", info.Path)
 	}
+	migrateBrain(c, paths)
 
 	includeNoDate, _ := c.Flags().GetBool("include-no-date")
 	noFail, _ := c.Flags().GetBool("no-fail")
@@ -391,21 +439,34 @@ func runBrainReview(c *cobra.Command, _ []string) error {
 
 	overdue, noDate := splitReviewItems(items)
 
-	if len(overdue) == 0 && len(noDate) == 0 {
+	switch {
+	case len(overdue) == 0 && len(noDate) == 0:
 		fmt.Fprintln(out, i18n.T("✓ No overdue temporary entries."))
-		return nil
-	}
-
-	if len(overdue) > 0 {
+	case len(overdue) > 0:
 		fmt.Fprintf(out, i18n.T("⚠ %d overdue temporary entry(ies):\n\n"), len(overdue))
 		printOverdueItems(out, overdue)
-	} else {
+	default:
 		fmt.Fprintln(out, i18n.T("✓ No overdue entries."))
 	}
 
 	if len(noDate) > 0 {
 		fmt.Fprintf(out, i18n.T("\n%d temporary entry(ies) without review_after:\n\n"), len(noDate))
 		printNoDateItems(out, noDate)
+	}
+
+	// Possibly out-of-date notes are reported but never change the exit
+	// code: CI gates keep failing only on overdue temporary entries.
+	cfg, err := brain.LoadConfig(paths)
+	if err != nil {
+		cfg = brain.DefaultConfig(info.Path)
+	}
+	stale, err := brain.StaleNotes(paths, cfg, time.Now())
+	if err != nil {
+		return err
+	}
+	if len(stale) > 0 {
+		fmt.Fprintf(out, i18n.T("\n⚠ %d note(s) may be out of date. Check them against the code, then run `mobiai brain verify <id>` (or fix or deprecate them):\n\n"), len(stale))
+		printStaleNotes(out, stale)
 	}
 
 	// Non-zero exit when there's actually overdue debt and the caller
@@ -416,6 +477,26 @@ func runBrainReview(c *cobra.Command, _ []string) error {
 		os.Exit(1)
 	}
 	return nil
+}
+
+// printStaleNotes lists notes flagged as possibly out of date, with the
+// reasons.
+func printStaleNotes(out io.Writer, notes []brain.MemoryEntry) {
+	missing := false
+	for _, n := range notes {
+		fmt.Fprintf(out, "  ⚠ %s\n", n.Title)
+		for _, w := range n.Flags.Warnings {
+			fmt.Fprintf(out, "    %s\n", w)
+		}
+		if id := n.Get("id"); id != "" {
+			fmt.Fprintf(out, "    id: %s\n", id)
+		}
+		fmt.Fprintln(out)
+		missing = missing || brain.HasMissingFile(n)
+	}
+	if missing {
+		fmt.Fprint(out, i18n.T("A file that no longer exists is not cleared by verify alone: if it moved or was deleted, update the note's list with `mobiai brain verify <id> --files <paths>`.\n\n"))
+	}
 }
 
 // splitReviewItems separates dated/overdue entries from no-date ones so
@@ -535,6 +616,7 @@ func doBrainUpdate(c *cobra.Command, id string, opts brain.UpdateOptions) error 
 	if !paths.Exists() {
 		return fmt.Errorf("brain not initialized in %s — run `mobiai brain init` first", info.Path)
 	}
+	migrateBrain(c, paths)
 	res, err := brain.UpdateEntry(paths, id, opts)
 	if err != nil {
 		return err
@@ -557,6 +639,107 @@ func doBrainUpdate(c *cobra.Command, id string, opts brain.UpdateOptions) error 
 	return nil
 }
 
+func newBrainShowCmd() *cobra.Command {
+	c := &cobra.Command{
+		Use:   "show <id>",
+		Short: i18n.T("Print the full text of one note"),
+		Long:  i18n.T("Prints the note with the given id as Markdown. When `brain context` lists a note in its index, use this to read it if you can't open the note file directly."),
+		Args:  cobra.ExactArgs(1),
+		RunE:  runBrainShow,
+	}
+	brainCommonFlags(c)
+	return c
+}
+
+func runBrainShow(c *cobra.Command, args []string) error {
+	info, err := resolveBrainRoot(c)
+	if err != nil {
+		return err
+	}
+	paths := brain.NewBrainPaths(info.Path)
+	if !paths.Exists() {
+		return fmt.Errorf("brain not initialized in %s — run `mobiai brain init` first", info.Path)
+	}
+	migrateBrain(c, paths)
+	view, err := brain.ShowNote(paths, args[0])
+	if err != nil {
+		return err
+	}
+	fmt.Fprint(c.OutOrStdout(), view.Markdown)
+	return nil
+}
+
+func newBrainVerifyCmd() *cobra.Command {
+	c := &cobra.Command{
+		Use:   "verify <id>",
+		Short: i18n.T("Mark a note as checked against the current code"),
+		Long:  i18n.T("Sets the note's verified date to today, after you checked that it still matches the code. Use it on notes that `brain context` or `brain review` flag with ⚠. With --files, also replaces the note's list of files."),
+		Args:  cobra.ExactArgs(1),
+		RunE:  runBrainVerify,
+	}
+	brainCommonFlags(c)
+	c.Flags().StringSlice("files", nil, i18n.T("replace the note's files with these, comma-separated (optional)"))
+	return c
+}
+
+func runBrainVerify(c *cobra.Command, args []string) error {
+	out := c.OutOrStdout()
+	info, err := resolveBrainRoot(c)
+	if err != nil {
+		return err
+	}
+	paths := brain.NewBrainPaths(info.Path)
+	if !paths.Exists() {
+		return fmt.Errorf("brain not initialized in %s — run `mobiai brain init` first", info.Path)
+	}
+	migrateBrain(c, paths)
+	var files []string
+	if c.Flags().Changed("files") {
+		files, _ = c.Flags().GetStringSlice("files")
+	}
+	res, err := brain.VerifyEntry(paths, args[0], files, time.Now())
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, i18n.T("✓ %s verified (%s)\n"), res.Title, res.File)
+	from := res.PrevVerified
+	if from == "" {
+		from = "(none)"
+	}
+	fmt.Fprintf(out, "  verified: %s → %s\n", from, res.NewVerified)
+	if res.Files != nil {
+		fmt.Fprintf(out, "  files: %s\n", strings.Join(res.Files, ", "))
+	}
+	return nil
+}
+
+// newBrainHookCmd groups the commands that agent hooks call. They are
+// hidden: people don't run them by hand.
+func newBrainHookCmd() *cobra.Command {
+	root := &cobra.Command{
+		Use:    "hook",
+		Short:  i18n.T("Commands called by agent hooks (internal)"),
+		Hidden: true,
+	}
+	root.AddCommand(&cobra.Command{
+		Use:   "file-context",
+		Short: i18n.T("Print the Brain notes for the file in a hook payload (stdin)"),
+		Long:  i18n.T("Reads a PostToolUse hook payload (Claude Code or Cursor) on stdin and prints the hook output that hands the agent the Brain notes for that file's folder, each note once per session. Never migrates the Brain and never fails: on any problem it prints nothing."),
+		Args:  cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			input, err := io.ReadAll(io.LimitReader(c.InOrStdin(), 1<<20))
+			if err != nil {
+				return nil
+			}
+			if out := brain.FileContextHook(input, brain.HookOptions{}); len(out) > 0 {
+				fmt.Fprintln(c.OutOrStdout(), string(out))
+			}
+			return nil
+		},
+	})
+	return root
+}
+
 // daysOverdueLabel renders a human-readable "N days" / "1 day" / "today"
 // label for a non-negative number of days overdue.
 func daysOverdueLabel(days int) string {
@@ -574,8 +757,11 @@ func newBrainSaveCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "save",
 		Short: i18n.T("Save an entry into the Brain's memories"),
-		Long: i18n.T("Appends a structured entry to the matching memory file. Requires the Brain to be initialized in the project (run `mobiai brain init` first)."),
+		Long: i18n.T("Writes a structured entry as its own note file under .mobiai/brain/memories/<section>/. Requires the Brain to be initialized in the project (run `mobiai brain init` first)."),
 	}
+	knowledge := newBrainSaveSubCmd(brain.SaveTypeKnowledge, "knowledge",
+		i18n.T("Save how the app or an external service behaves"))
+	knowledge.Long = i18n.T("Saves knowledge about how the app and the services it talks to behave: happy paths of the flows, server answers and error codes, SDK and third-party behavior. Save only what you can't learn by reading the code: \"the server returns 409 when the order is closed\" belongs here; \"function X does Y\" does not.")
 	root.AddCommand(
 		newBrainSaveSubCmd(brain.SaveTypeDecision, "decision",
 			i18n.T("Save an architecture decision")),
@@ -583,6 +769,7 @@ func newBrainSaveCmd() *cobra.Command {
 			i18n.T("Save a bugfix or workaround")),
 		newBrainSaveSubCmd(brain.SaveTypeTesting, "testing",
 			i18n.T("Save a reusable testing pattern")),
+		knowledge,
 	)
 	return root
 }
@@ -603,6 +790,12 @@ func newBrainSaveSubCmd(saveType brain.SaveType, use, short string) *cobra.Comma
 	c.Flags().String("review-after", "", i18n.T("YYYY-MM-DD date to review (optional)"))
 	c.Flags().String("body", "", i18n.T("Markdown body (if omitted, read from stdin)"))
 	c.Flags().StringSlice("files", nil, i18n.T("related files, comma-separated (optional)"))
+	c.Flags().StringSlice("supersedes", nil, i18n.T("ids of the notes this one replaces, comma-separated (optional)"))
+	c.Flags().Bool("new", false, i18n.T("save even if a note with a similar title already exists"))
+	c.Flags().StringSlice("until", nil, i18n.T("<dependency>@<version>: the note holds while the project uses a lower version, comma-separated (optional)"))
+	if saveType == brain.SaveTypeBugfix {
+		c.Flags().StringSlice("crash", nil, i18n.T("crash signatures this fix solves: Crashlytics issue id, Sentry fingerprint or exception signature, comma-separated (optional)"))
+	}
 	_ = c.MarkFlagRequired("title")
 	return c
 }
@@ -617,6 +810,7 @@ func runBrainSave(c *cobra.Command, saveType brain.SaveType) error {
 	if !paths.Exists() {
 		return fmt.Errorf("brain not initialized in %s — run `mobiai brain init` first", info.Path)
 	}
+	migrateBrain(c, paths)
 
 	title, _ := c.Flags().GetString("title")
 	platform, _ := c.Flags().GetString("platform")
@@ -625,6 +819,13 @@ func runBrainSave(c *cobra.Command, saveType brain.SaveType) error {
 	reviewAfter, _ := c.Flags().GetString("review-after")
 	body, _ := c.Flags().GetString("body")
 	files, _ := c.Flags().GetStringSlice("files")
+	supersedes, _ := c.Flags().GetStringSlice("supersedes")
+	isNew, _ := c.Flags().GetBool("new")
+	until, _ := c.Flags().GetStringSlice("until")
+	var crash []string
+	if saveType == brain.SaveTypeBugfix {
+		crash, _ = c.Flags().GetStringSlice("crash")
+	}
 
 	if body == "" {
 		// stdin fallback: lets the agent pipe a multi-line markdown body
@@ -645,18 +846,25 @@ func runBrainSave(c *cobra.Command, saveType brain.SaveType) error {
 		ReviewAfter: reviewAfter,
 		Body:        body,
 		Files:       files,
+		Supersedes:  supersedes,
+		Until:       until,
+		New:         isNew,
+		Crash:       crash,
 	}
 	id, err := brain.AppendEntry(paths, entry)
 	if err != nil {
+		var similar *brain.SimilarNoteError
+		if errors.As(err, &similar) {
+			// The brake is an expected answer, not a usage mistake: let
+			// main print its message once, without cobra's "Error:" copy
+			// and flag list burying it.
+			c.SilenceUsage = true
+			c.SilenceErrors = true
+		}
 		return err
 	}
 
-	fileBase := map[brain.SaveType]string{
-		brain.SaveTypeDecision: "decisions.md",
-		brain.SaveTypeBugfix:   "bugfixes.md",
-		brain.SaveTypeTesting:  "testing.md",
-	}[saveType]
-	rel := filepath.Join(".mobiai", "brain", "memories", fileBase)
+	rel := filepath.Join(".mobiai", "brain", "memories", saveType.CardDir(), id+".md")
 	fmt.Fprintf(out, i18n.T("✓ saved to %s\n  id: %s\n"), rel, id)
 	return nil
 }

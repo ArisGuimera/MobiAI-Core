@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // projectTypeLabel returns a human-friendly name for a project_type
@@ -45,6 +46,8 @@ type ContextOptions struct {
 	// Filter is applied to every memory entry. Stack/rules/warnings
 	// ignore the filter (those aren't entry-shaped).
 	Filter EntryFilter
+	// Now is "today" for relative ages in index mode. Zero = time.Now().
+	Now time.Time
 }
 
 // BuildContext assembles the Markdown context document consumed by AI
@@ -56,41 +59,105 @@ func BuildContext(cfg Config, scan *Scan, p BrainPaths) string {
 
 // BuildContextWith renders the Markdown context using opts. Section
 // names and order match the spec because skills/agents grep for them.
+//
+// The full document is built and measured first. Up to the configured
+// limit (context_max_bytes, 25 KB by default) it is returned as is; above
+// it, the document switches to index mode (see renderIndexed). Filters are
+// applied before measuring, so a narrow query still gets full texts.
 func BuildContextWith(cfg Config, scan *Scan, p BrainPaths, opts ContextOptions) string {
-	groups, err := ParseAllMemories(p)
+	now := opts.Now
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	notes, err := LoadNotes(p)
 	if err != nil {
 		// Parser errors are unexpected (files are normal Markdown);
-		// fall back to an empty groups map so the document still renders.
-		groups = map[string][]MemoryEntry{}
+		// fall back to no notes so the document still renders.
+		notes = nil
 	}
+	ann := annotateNotes(p, cfg, notes, now)
+	groups := groupBySection(notes)
+	filtered := !opts.Filter.Empty()
+	if filtered {
+		for section, entries := range groups {
+			groups[section] = FilterEntries(entries, opts.Filter)
+		}
+	}
+	d := contextDoc{
+		cfg:      cfg,
+		scan:     scan,
+		groups:   groups,
+		include:  includeMap(opts.Sections),
+		filtered: filtered,
+		limit:    cfg.contextLimit(),
+		now:      now,
+		branch:   ann.Branch,
+	}
+	if full := d.renderFull(); len(full) <= d.limit {
+		return full
+	}
+	return d.renderIndexed()
+}
 
-	include := includeMap(opts.Sections)
+// contextDoc holds what both context layouts (full and index) need.
+type contextDoc struct {
+	cfg      Config
+	scan     *Scan
+	groups   map[string][]MemoryEntry // already filtered
+	include  map[string]struct{}      // nil = every section
+	filtered bool
+	limit    int
+	now      time.Time
+	branch   string // main branch, for the unconfirmed legend
+}
+
+// renderFull renders every included section with the full text of every
+// note — the original `context` document.
+func (d contextDoc) renderFull() string {
 	var b strings.Builder
-
-	writeHeader(&b, cfg, scan)
-
+	d.writeTop(&b)
 	for _, section := range renderOrder() {
-		if include != nil {
-			if _, ok := include[section]; !ok {
-				continue
-			}
+		if !included(d.include, section) {
+			continue
 		}
 		switch section {
 		case stackSection:
-			writeStackSection(&b, scan)
+			writeStackSection(&b, d.scan)
 		case rulesSection:
-			writeRulesSection(&b, cfg)
+			writeRulesSection(&b, d.cfg)
 		case warningsSection:
-			writeWarningsSection(&b, scan)
+			writeWarningsSection(&b, d.scan)
 		default: // memory section
-			entries := groups[section]
-			if !opts.Filter.Empty() {
-				entries = FilterEntries(entries, opts.Filter)
-			}
-			writeMemorySection(&b, section, entries, !opts.Filter.Empty())
+			writeMemorySection(&b, section, d.groups[section], d.filtered)
 		}
 	}
 	return b.String()
+}
+
+// writeTop writes the document header and, when any included note is
+// unconfirmed, the line that tells the agent what that means.
+func (d contextDoc) writeTop(b *strings.Builder) {
+	writeHeader(b, d.cfg, d.scan)
+	for _, section := range renderOrder() {
+		if !included(d.include, section) {
+			continue
+		}
+		for _, e := range d.groups[section] {
+			if e.Flags.Unconfirmed {
+				fmt.Fprintf(b, "_Notes marked `unconfirmed` were written by someone else and haven't reached %s yet: use them with caution, not as project rules._\n\n", d.branch)
+				return
+			}
+		}
+	}
+}
+
+// included reports whether section is requested (nil include = all).
+func included(include map[string]struct{}, section string) bool {
+	if include == nil {
+		return true
+	}
+	_, ok := include[section]
+	return ok
 }
 
 // renderOrder returns the canonical section sequence for the context
@@ -114,7 +181,7 @@ func includeMap(sections []string) map[string]struct{} {
 	}
 	m := map[string]struct{}{}
 	for _, s := range sections {
-		key := strings.ToLower(strings.TrimSpace(s))
+		key := normalizeSection(s)
 		if key == "" {
 			continue
 		}
@@ -219,6 +286,21 @@ func writeEntry(b *strings.Builder, e MemoryEntry) {
 	for _, k := range metaOrder(e.Meta) {
 		fmt.Fprintf(b, "- %s: %s\n", k, e.Meta[k])
 	}
+	if e.Flags.Unconfirmed {
+		b.WriteString("- state: unconfirmed\n")
+	}
+	if e.Flags.SupersededBy != "" {
+		// A replaced note keeps its heading so the agent knows it existed,
+		// but not its text: the replacement is what holds now.
+		fmt.Fprintf(b, "- state: superseded by %s\n", e.Flags.SupersededBy)
+		return
+	}
+	if e.Flags.ReplacementProposed != "" {
+		fmt.Fprintf(b, "- state: replacement proposed by %s (unconfirmed)\n", e.Flags.ReplacementProposed)
+	}
+	for _, w := range e.Flags.Warnings {
+		fmt.Fprintf(b, "- check: %s\n", w)
+	}
 	body := strings.TrimSpace(e.Body)
 	if body != "" {
 		b.WriteString("\n")
@@ -231,7 +313,7 @@ func writeEntry(b *strings.Builder, e MemoryEntry) {
 // `save`. Unknown keys are appended sorted at the end so user-added
 // fields render deterministically.
 func metaOrder(m map[string]string) []string {
-	canonical := []string{"id", "type", "status", "platform", "area", "date", "review_after"}
+	canonical := canonicalMetaKeys
 	seen := map[string]bool{}
 	out := make([]string, 0, len(m))
 	for _, k := range canonical {
