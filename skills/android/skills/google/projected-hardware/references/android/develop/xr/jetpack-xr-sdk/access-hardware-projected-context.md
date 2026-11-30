@@ -28,30 +28,50 @@ obtain a projected context. To do this, use the
 ```kotlin
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 @OptIn(ExperimentalProjectedApi::class, ExperimentalCoroutinesApi::class)
-private fun monitorProjectedConnectivity(activity: ComponentActivity) {
-    activity.lifecycleScope.launch {
-        // Before creating a projected context, check to see if the projected device is connected.
-        // While this method returns true, the projected context remains valid.
-        ProjectedContext.isProjectedDeviceConnected(activity, coroutineContext)
-            .collectLatest { isConnected ->
-                if (isConnected) {
-                    // From a phone Activity or Service, get a context for the audio and display glasses.
-                    // Re-initialize on reconnect: Obtain another context instance.
-                    val projectedContext = try {
-                        ProjectedContext.createProjectedDeviceContext(activity)
-                    } catch (e: IllegalStateException) {
-                        Log.e(TAG, "Failed to create projected context", e)
+fun monitorProjectedDeviceConnectivity(
+    context: Context,
+    onConnected: suspend (projectedContext: Context) -> (() -> Unit)?
+) {
+    val lifecycleScope = (context as? LifecycleOwner)?.lifecycleScope
+        ?: CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+    lifecycleScope.launch {
+        var cleanupAction: (() -> Unit)? = null
+
+        try {
+            // Before creating a projected context, verify that the projected device
+            // is connected to the host device (phone).
+            // While this flow collects true, the active projected context remains valid.
+            ProjectedContext.isProjectedDeviceConnected(context, coroutineContext)
+                .distinctUntilChanged()
+                .collectLatest { isConnected ->
+                    // Clean up any previous session resources prior to state transitions.
+                    cleanupAction?.invoke()
+                    cleanupAction = null
+
+                    if (!isConnected) {
+                        Log.i(TAG, "Projected device disconnected. Cleaning up hardware resources...")
                         return@collectLatest
                     }
 
-                    // Use the projectedContext to initialize system services (e.g., CameraManager).
+                    // Inside a phone Activity or Service, create a projected context.
+                    // Note: If you are already inside a projected Activity, the default context
+                    // is already a projected context.
+                    val projectedContext = runCatching {
+                        ProjectedContext.createProjectedDeviceContext(context)
+                    }.onFailure { e ->
+                        Log.e(TAG, "Failed to create projected context", e)
+                    }.getOrNull() ?: return@collectLatest
+
+                    // Use the new, valid `projectedContext` to initialize system services (e.g., CameraManager).
                     Log.i(TAG, "Projected device connected. Initializing hardware...")
-                } else {
-                    // The projected context is destroyed when the device disconnects.
-                    // Clean up on disconnect: Listen for 'false' and release resources.
-                    Log.i(TAG, "Projected device disconnected. Cleaning up hardware resources...")
+                    cleanupAction = onConnected(projectedContext)
                 }
-            }
+        } finally {
+            // Guarantee final resource cleanup on Activity destruction or scope cancellation.
+            cleanupAction?.invoke()
+            cleanupAction = null
+        }
     }
 }
 ```
@@ -63,8 +83,8 @@ private fun monitorProjectedConnectivity(activity: ComponentActivity) {
 Wrap the [`createProjectedDeviceContext`](https://developer.android.com/reference/kotlin/androidx/xr/projected/ProjectedContext#createProjectedDeviceContext(android.content.Context)) call within the
 [`ProjectedContext.isProjectedDeviceConnected`](https://developer.android.com/reference/kotlin/androidx/xr/projected/ProjectedContext#isProjectedDeviceConnected(android.content.Context,kotlin.coroutines.CoroutineContext)). While this method returns
 `true`, the projected context remains valid to the connected device, and your
-phone app activity or service (such as a `CameraManager`) can access the AI
-glasses hardware.
+phone app activity or service (such as a `CameraManager`) can access the glasses
+hardware.
 
 ### Clean up on disconnect
 
@@ -122,21 +142,41 @@ directs the system to retrieve audio from the Bluetooth peripheral.
 
 ```kotlin
 val audioManager = context.getSystemService(AudioManager::class.java) ?: return
-val devices = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
-val hfpDevice = devices.find { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+val hfpDevice = audioManager.availableCommunicationDevices
+    .firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO } ?: return
 
-hfpDevice?.let { device ->
-    val audioRecord = AudioRecord.Builder()
-        .setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
-        .setAudioFormat(audioFormat)
-        .setBufferSizeInBytes(bufferSize)
-        .build()
+// HFP input is limited to 16 kHz, with mono or stereo channel configurations.
+val sampleRate = 16_000
+val channelMask = AudioFormat.CHANNEL_IN_MONO
+val encoding = AudioFormat.ENCODING_PCM_16BIT
 
-    // Route recording to the Bluetooth device
-    audioRecord.setPreferredDevice(device)
-    audioManager.setCommunicationDevice(device)
+// Use a small multiple of the minimum buffer size to keep chunks short for low latency.
+val minBufferSize = AudioRecord.getMinBufferSize(sampleRate, channelMask, encoding)
+if (minBufferSize <= 0) return
 
+val audioRecord = AudioRecord.Builder()
+    .setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
+    .setAudioFormat(
+        AudioFormat.Builder()
+            .setSampleRate(sampleRate)
+            .setChannelMask(channelMask)
+            .setEncoding(encoding)
+            .build()
+    )
+    .setBufferSizeInBytes(minBufferSize * 2)
+    .build()
+
+try {
+    // Route voice communication audio through the Bluetooth device.
+    if (!audioManager.setCommunicationDevice(hfpDevice)) return
     audioRecord.startRecording()
+    // Read audio with audioRecord.read() on a background thread.
+} finally {
+    // Stop and release when done.
+    if (audioRecord.recordingState == AudioRecord.RECORDSTATE_RECORDING) audioRecord.stop()
+    audioRecord.release()
+    audioManager.clearCommunicationDevice()
+}
 ```
 
 <br />
@@ -146,85 +186,184 @@ hfpDevice?.let { device ->
 
 ## Capture an image with the glasses' camera
 
-To capture an image with the glasses' camera, set up and bind the CameraX's
-[`ImageCapture`](https://developer.android.com/reference/kotlin/androidx/camera/core/ImageCapture) [use case](https://developer.android.com/media/camera/camerax#ease-of-use) to the glasses' camera using the correct
-context for your app:
+To capture an image with the glasses' camera, monitor connectivity with
+[`monitorProjectedDeviceConnectivity`](https://developer.android.com/develop/xr/jetpack-xr-sdk/access-hardware-projected-context#phone-activity-service) to obtain a projected device
+context, create an isolated [`LifecycleCameraProvider`](https://developer.android.com/reference/kotlin/androidx/camera/lifecycle/LifecycleCameraProvider) bound to that
+context, listen for camera presence, and bind CameraX's [`ImageCapture`](https://developer.android.com/reference/kotlin/androidx/camera/core/ImageCapture)
+[use case](https://developer.android.com/media/camera/camerax#ease-of-use).
+
+First, monitor device connectivity and initialize
+[`LifecycleCameraProvider.createInstance`](https://developer.android.com/reference/kotlin/androidx/camera/lifecycle/LifecycleCameraProvider#createInstance(android.content.Context,androidx.camera.core.CameraXConfig)) with a single-stream
+[`CameraXConfig.Builder`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraXConfig.Builder):
 
 
 ```kotlin
-private fun startCameraOnGlasses(activity: ComponentActivity) {
-    activity.lifecycleScope.launch {
-        // Before creating a projected context, check to see if the projected device is connected.
-        ProjectedContext.isProjectedDeviceConnected(activity, coroutineContext)
-            .collectLatest { isConnected ->
-                if (isConnected) {
-                    // 1. Get the CameraProvider using the projected context.
-                    // When using the projected context, DEFAULT_BACK_CAMERA maps to the audio and display glasses' camera.
-                    val projectedContext = try {
-                        ProjectedContext.createProjectedDeviceContext(activity)
-                    } catch (e: IllegalStateException) {
-                        Log.e(TAG, "Projected context could not be created", e)
-                        return@collectLatest
-                    }
-
-                    val cameraProviderFuture = ProcessCameraProvider.getInstance(projectedContext)
-
-                    cameraProviderFuture.addListener({
-                        val cameraProvider: ProcessCameraProvider = cameraProviderFuture.get()
-                        val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
-
-                        // 2. Check for the presence of a camera.
-                        if (!cameraProvider.hasCamera(cameraSelector)) {
-                            Log.w(TAG, "The selected camera is not available.")
-                            return@addListener
-                        }
-
-                        // 3. Query supported streaming resolutions using Camera2 Interop.
-                        val cameraInfo = cameraProvider.getCameraInfo(cameraSelector)
-                        val camera2CameraInfo = Camera2CameraInfo.from(cameraInfo)
-                        val cameraCharacteristics = camera2CameraInfo.getCameraCharacteristic(
-                            CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP
-                        )
-
-                        // 4. Define the resolution strategy.
-                        val targetResolution = Size(1920, 1080)
-                        val resolutionStrategy = ResolutionStrategy(
-                            targetResolution,
-                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER
-                        )
-                        val resolutionSelector = ResolutionSelector.Builder()
-                            .setResolutionStrategy(resolutionStrategy)
-                            .build()
-
-                        // 5. If you have other continuous use cases bound, such as Preview or ImageAnalysis,
-                        // you can use  Camera2 Interop's CaptureRequestOptions to set the FPS
-                        val fpsRange = Range(30, 60)
-                        val captureRequestOptions = CaptureRequestOptions.Builder()
-                            .setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange)
-                            .build()
-
-                        // 6. Initialize the ImageCapture use case with options.
-                        val imageCapture = ImageCapture.Builder()
-                            // Optional: Configure resolution, format, etc.
-                            .setResolutionSelector(resolutionSelector)
-                            .build()
-
-                        try {
-                            // Unbind use cases before rebinding.
-                            cameraProvider.unbindAll()
-
-                            // Bind use cases to camera using the Activity as the LifecycleOwner.
-                            cameraProvider.bindToLifecycle(
-                                activity,
-                                cameraSelector,
-                                imageCapture
-                            )
-                        } catch (exc: Exception) {
-                            Log.e(TAG, "Use case binding failed", exc)
-                        }
-                    }, ContextCompat.getMainExecutor(activity))
-                }
+@OptIn(ExperimentalCameraProviderConfiguration::class)
+@RequiresApi(Build.VERSION_CODES.BAKLAVA)
+@SuppressLint("RestrictedApi")
+fun setUpGlassesCamera(activity: ComponentActivity) {
+    monitorProjectedDeviceConnectivity(activity) { projectedContext ->
+        val cameraManager = projectedContext.getSystemService(CameraManager::class.java)
+            ?: run {
+                Log.e(TAG, "CameraManager not available on projected context")
+                return@monitorProjectedDeviceConnectivity null
             }
+
+        // `setRepeatingStreamForced()` is currently internal but will be public soon.
+        val cameraConfig = CameraXConfig.Builder
+            .fromConfig(Camera2Config.defaultConfig())
+            .setRepeatingStreamForced(false)
+            .build()
+
+        val cameraProvider = try {
+            // Acquire CameraX provider specifically bound to the projected context.
+            // If the device disconnects while suspending, collectLatest cancels this coroutine.
+            LifecycleCameraProvider.createInstance(projectedContext, cameraConfig)
+        } catch (e: IllegalStateException) {
+            Log.e(TAG, "Failed to initialize projected camera services", e)
+            return@monitorProjectedDeviceConnectivity null
+        }
+
+        // Set up the listener to react to camera availability changes asynchronously.
+        val availabilityCallback = registerAvailabilityListener(
+            cameraManager = cameraManager,
+            cameraProvider = cameraProvider,
+            executor = ContextCompat.getMainExecutor(activity),
+            onCameraAvailable = { cameraId ->
+                // Delegate camera selection, resolution querying, and use-case binding.
+                bindGlassesImageCapture(cameraProvider, cameraId, activity)
+            }
+        )
+
+        // Return a clean-up closure invoked automatically by monitorProjectedDeviceConnectivity
+        // on disconnect, coroutine cancellation, or Activity destruction.
+        return@monitorProjectedDeviceConnectivity {
+            Log.i(TAG, "Projected camera setup scope ended. Tearing down resources...")
+            try {
+                cameraManager.unregisterAvailabilityCallback(availabilityCallback)
+            } finally {
+                cameraProvider.unbindAll()
+            }
+        }
+    }
+}
+```
+
+<br />
+
+On CameraX 1.6.0 and higher, register a [`CameraPresenceListener`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraPresenceListener) using
+[`addCameraPresenceListener`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraProvider#addCameraPresenceListener(java.util.concurrent.Executor,androidx.camera.core.CameraPresenceListener)) to react when the glasses' camera is added or
+removed:
+
+
+```kotlin
+@OptIn(ExperimentalCameraProviderConfiguration::class)
+fun registerAvailabilityListener(
+    cameraManager: CameraManager,
+    cameraProvider: LifecycleCameraProvider,
+    executor: Executor,
+    onCameraAvailable: (cameraId: String) -> Unit
+): CameraManager.AvailabilityCallback {
+    val callback = object : CameraManager.AvailabilityCallback() {
+        override fun onCameraAvailable(cameraId: String) {
+            super.onCameraAvailable(cameraId)
+            Log.i(TAG, "Glasses camera available (ID: $cameraId). Binding use case...")
+            // Fires only after the OS finishes re-registering the glasses' camera.
+            // Pass the fresh cameraId directly---never cache it, as it may change when recreated.
+            onCameraAvailable(cameraId)
+        }
+
+        override fun onCameraUnavailable(cameraId: String) {
+            super.onCameraUnavailable(cameraId)
+            Log.i(TAG, "Glasses camera unavailable (ID: $cameraId). Releasing resources...")
+            // Gracefully release the pipeline when the projected camera becomes unavailable.
+            cameraProvider.unbindAll()
+        }
+    }
+
+    cameraManager.registerAvailabilityCallback(executor, callback)
+    return callback
+}
+```
+
+<br />
+
+Next, select the glasses' camera from [`availableCameraInfos`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraProvider#availableCameraInfos()) using the
+[`CameraIdentifier`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraIdentifier) provided by the listener and bind `ImageCapture`:
+
+
+```kotlin
+/**
+ * Selects the projected camera matching dynamic [cameraId] from
+ * [LifecycleCameraProvider.availableCameraInfos], verifies availability, and binds an
+ * [ImageCapture] use case targeting a 16:9 resolution to [lifecycleOwner].
+ *
+ * Note: Depending on your application's needs, [ImageCapture] can be swapped out for other
+ * standard CameraX use cases:
+ * - Use [ImageAnalysis] for real-time streaming workloads (e.g., OCR, AI vision, or VPS).
+ * - Use [VideoCapture] for video recording pipelines.
+ */
+@OptIn(ExperimentalCamera2Interop::class, ExperimentalCameraProviderConfiguration::class)
+fun bindGlassesImageCapture(
+    cameraProvider: LifecycleCameraProvider,
+    cameraId: String,
+    lifecycleOwner: LifecycleOwner,
+    preferredResolution: Size = Size(1920, 1080)
+): ImageCapture? {
+    return try {
+        // Discover available cameras dynamically via `availableCameraInfos`
+        // Narrow it down by the dynamic `cameraId` because the projected camera's ID may
+        // change when recreated
+        val cameraInfo = cameraProvider.availableCameraInfos.firstOrNull { info ->
+            Camera2CameraInfo.from(info).cameraId == cameraId
+        }
+
+        // Pre-binding check: Verify the selected camera is registered and available on the device.
+        // The projected camera may be unavailable (for example, if the user took off the glasses).
+        if (cameraInfo == null) {
+            Log.w(TAG, "Glasses camera (ID: $cameraId) is not currently available.")
+            return null
+        }
+        val cameraSelector = cameraInfo.cameraSelector
+
+        val resolutionSelector = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+            .setResolutionStrategy(
+                ResolutionStrategy(
+                    preferredResolution,
+                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER
+                )
+            )
+            .build()
+
+        // Initialize the ImageCapture use case.
+        val imageCapture = ImageCapture.Builder()
+            .setResolutionSelector(resolutionSelector)
+            .build()
+
+        // Unbind any previously bound use cases before rebinding to the lifecycle owner.
+        cameraProvider.unbindAll()
+
+        // Bind the configured use case. You can swap `imageCapture` out for an `ImageAnalysis`
+        // (e.g., from `setupCameraStreamingFps`) or `VideoCapture` instance here to match your use case.
+        // `bindToLifecycle()` can throw IllegalArgumentException if use cases
+        // are incompatible, or IllegalStateException if the LifecycleOwner is destroyed.
+        cameraProvider.bindToLifecycle(
+            lifecycleOwner,
+            cameraSelector,
+            imageCapture
+        )
+        Log.i(TAG, "ImageCapture successfully bound for camera ID $cameraId")
+        imageCapture
+    } catch (exc: CameraInfoUnavailableException) {
+        Log.e(TAG, "Unable to access camera info for ID $cameraId", exc)
+        null
+    } catch (exc: IllegalArgumentException) {
+        Log.e(TAG, "Invalid camera configuration or use case combination for ID $cameraId", exc)
+        null
+    } catch (exc: IllegalStateException) {
+        Log.e(TAG, "Camera is already bound to another lifecycle or closed", exc)
+        null
     }
 }
 ```
@@ -233,59 +372,148 @@ private fun startCameraOnGlasses(activity: ComponentActivity) {
 
 ### Key points about the code
 
-- Obtains an instance of the [`ProcessCameraProvider`](https://developer.android.com/reference/kotlin/androidx/camera/lifecycle/ProcessCameraProvider) using the [**projected device context**](https://developer.android.com/develop/xr/jetpack-xr-sdk/access-hardware-projected-context#phone-activity-service).
-- Within the projected context's scope, the glasses' primary, outward-pointing camera maps to the `DEFAULT_BACK_CAMERA` when selecting a camera.
-- A pre-binding check uses [`cameraProvider.hasCamera(cameraSelector)`](https://developer.android.com/reference/kotlin/androidx/camera/lifecycle/ProcessCameraProvider#hasCamera(androidx.camera.core.CameraSelector)) to verify that the selected camera is available on the device before proceeding.
-- Uses **Camera2 Interop** with [`Camera2CameraInfo`](https://developer.android.com/reference/kotlin/androidx/camera/camera2/interop/Camera2CameraInfo) to read the underlying [`CameraCharacteristics#SCALER_STREAM_CONFIGURATION_MAP`](https://developer.android.com/reference/kotlin/android/hardware/camera2/CameraCharacteristics#scaler_stream_configuration_map), which can be useful for advanced checks on supported resolutions.
-- A custom [`ResolutionSelector`](https://developer.android.com/reference/kotlin/androidx/camera/core/resolutionselector/ResolutionSelector) is built to precisely control the output image resolution for [`ImageCapture`](https://developer.android.com/reference/kotlin/androidx/camera/core/ImageCapture).
-- Creates an `ImageCapture` use case that is configured with a custom `ResolutionSelector`.
-- Binds the `ImageCapture` use case to the activity's lifecycle. This automatically manages the opening and closing of the camera based on the activity's state (for example, stopping the camera when the activity is paused).
-- **Configuring for single-stream hardware:** The glasses camera pipeline is constrained to a single active stream at a time. When `ImageCapture` is bound alone, CameraX attaches an internal repeating stream (`MeteringRepeating`) for focus and metering by default, which causes the single-stream pipeline to stall. To bind `ImageCapture` by itself without a preview stream, disable the forced repeating stream by setting [`setRepeatingStreamForced(false)`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraXConfig.Builder#setRepeatingStreamForced(kotlin.Boolean)) on [`CameraXConfig.Builder`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraXConfig.Builder) (for example, by implementing [`CameraXConfig.Provider`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraXConfig.Provider) in your `Application` class or configuring `ProcessCameraProvider` before initialization).
+- **Per-device `LifecycleCameraProvider`:** Use `LifecycleCameraProvider.createInstance` to create an isolated camera provider scoped to the active projected context. Because the projected context's `deviceId` can change when the glasses disconnect and reconnect while your app process stays alive, creating a per-device provider ensures CameraX binds to the active connected device.
+- **Listen for camera presence:** On CameraX 1.6.0 and higher, register a [`CameraPresenceListener`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraPresenceListener) using [`cameraProvider.addCameraPresenceListener`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraProvider#addCameraPresenceListener(java.util.concurrent.Executor,androidx.camera.core.CameraPresenceListener)) instead of opening the camera immediately when the glasses connect. Asynchronous setup between the glasses and host must finish before the OS finishes recreating the glasses' camera, and the glasses' camera can also disappear dynamically while connected (such as during thermal mitigation).
+  - **Camera addition (`onCamerasAdded`):** Fires after [`availableCameraInfos`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraProvider#availableCameraInfos()) is updated with the added camera, avoiding timing races during setup.
+  - **Camera removal (`onCamerasRemoved`):** Tracks camera presence rather than in-use state, so unbinding there releases resources only when the glasses' camera is removed instead of reacting when your own app opens the camera.
+- **Clean up on disconnect:** The clean-up closure returned to [`monitorProjectedDeviceConnectivity`](https://developer.android.com/develop/xr/jetpack-xr-sdk/access-hardware-projected-context#phone-activity-service) calls [`removeCameraPresenceListener`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraProvider#removeCameraPresenceListener(androidx.camera.core.CameraPresenceListener)) and `unbindAll()` when the glasses disconnect or the activity is destroyed.
+- **Dynamic camera selection:** Matches the [`CameraIdentifier`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraIdentifier) passed to `onCamerasAdded` against `availableCameraInfos` using `isOf` to select the glasses' camera dynamically.
+- **Custom resolution:** Builds a [`ResolutionSelector`](https://developer.android.com/reference/kotlin/androidx/camera/core/resolutionselector/ResolutionSelector) targeting an example 16:9 aspect ratio and your preferred resolution (falling back to the closest lower supported size) for `ImageCapture`. Supported aspect ratios and resolutions vary across glasses devices and modes (such as 4:3 and 16:9), so query [`StreamConfigurationMap`](https://developer.android.com/reference/kotlin/android/hardware/camera2/params/StreamConfigurationMap) if you need to check exact supported sizes.
+- **Lifecycle binding:** Binds `ImageCapture` to the `LifecycleOwner`, automatically managing camera open and close transitions with the activity's lifecycle.
+- **Configuring for single-stream hardware:** The glasses' camera pipeline is constrained to a single active stream at a time. When `ImageCapture` is bound alone, CameraX attaches an internal repeating stream (`MeteringRepeating`) for focus and metering by default, which causes the single-stream pipeline to stall. Pass [`setRepeatingStreamForced(false)`](https://developer.android.com/reference/kotlin/androidx/camera/core/CameraXConfig.Builder#setRepeatingStreamForced(kotlin.Boolean)) in the `CameraXConfig` passed to `LifecycleCameraProvider.createInstance` so `ImageCapture` can bind without a preview stream.
 
 After the glasses' camera is set up, you can capture an image with the CameraX's
 `ImageCapture` class. Refer to the CameraX's documentation to learn about using
 [`takePicture`](https://developer.android.com/media/camera/camerax/take-photo#take_a_picture) to [capture an image](https://developer.android.com/media/camera/camerax/take-photo#take_a_picture).
 
-### Capture a video with the glasses' camera
+## Capture a stream with the glasses' camera
 
-To capture a video instead of an image with the glasses' camera, replace the
-`ImageCapture` components with the corresponding [`VideoCapture`](https://developer.android.com/reference/kotlin/androidx/camera/video/VideoCapture) components
-and modify the capture execution logic.
+To capture streams instead of an image, replace the `ImageCapture` component
+from the [capture image example](https://developer.android.com/develop/xr/jetpack-xr-sdk/access-hardware-projected-context#capture-image) with [`VideoCapture`](https://developer.android.com/reference/kotlin/androidx/camera/video/VideoCapture) or
+[`ImageAnalysis`](https://developer.android.com/reference/kotlin/androidx/camera/core/ImageAnalysis) components and change the capture logic.
 
-The main changes involve using a different use case, creating a different output
-file, and initiating the capture using the appropriate video recording method.
-For more information about the `VideoCapture` API and how to use it, see the
-[CameraX's video capture documentation](https://developer.android.com/media/camera/camerax/video-capture#using-videocapture-api).
+For more information about these APIs how to use them, see the [CameraX video
+capture](https://developer.android.com/media/camera/camerax/video-capture#using-videocapture-api) and [CameraX image analysis](https://developer.android.com/media/camera/camerax/analyze) documentation.
 
-> [!IMPORTANT]
-> **Important:** Battery power and thermal dissipation on glasses devices is often limited. When developing for glasses, pay close attention to the requested **output format** and **resolution**, as these can severely impact system power and temperature.
+### Choose a resolution and frame rate
 
-The following table shows the recommended resolution and frame rate depending on
-your app's use case:
+You should query the device to find its supported resolutions and their
+corresponding maximum frame rates. The following table lists examples of values
+you might see, depending on your app's use case. To conserve battery power and
+reduce heat on the glasses, choose the lowest resolution and frame rate that
+work for your use case.
 
 | Use case | Resolution | Frame rate |
 |---|---|---|
-| Video Communication | 1280 x 720 | 15 FPS |
-| Computer Vision | 640 x 480 | 10 FPS |
-| AI Video Streaming | 640 x 480 | 1 FPS |
+| Text recognition (OCR) or world sensing | 1920 x 1080 | 1 FPS |
+| AI video streaming (multimodal assistants) | 1024 x 768 | 1 FPS |
+| Localization and visual positioning (VPS) | 640 x 360 or 640 x 480 | 10 FPS |
+| Video calling | 640 x 360 or 640 x 480 | 24 FPS |
+
+> [!IMPORTANT]
+> **Important:** Supported resolutions and their maximum frame rates vary by device and can change. You should query them at runtime instead of hardcoding them.
+
+### Query the maximum frame rate for each resolution
+
+[`CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES`](https://developer.android.com/reference/kotlin/android/hardware/camera2/CameraCharacteristics#CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) reports the device's overall
+frame rate bounds, which can be higher than the streaming rate that a given
+resolution supports. To get the actual maximum for each resolution on audio and
+display glasses, read its minimum frame duration and convert it to FPS with
+[`StreamConfigurationMap.getOutputMinFrameDuration(format, size)`](https://developer.android.com/reference/kotlin/android/hardware/camera2/params/StreamConfigurationMap#getOutputMinFrameDuration(int,%20android.util.Size)):
+
+
+```kotlin
+@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+fun getMaxFpsBySize(cameraInfo: CameraInfo, format: Int): Map<Size, Int> {
+    val map = Camera2CameraInfo.from(cameraInfo).getCameraCharacteristic(
+        CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP
+    ) ?: return emptyMap()
+
+    return map.getOutputSizes(format).associateWith { size ->
+        val minFrameDurationNs = map.getOutputMinFrameDuration(format, size)
+        if (minFrameDurationNs > 0) (1_000_000_000L / minFrameDurationNs).toInt() else 0
+    }
+}
+```
+
+<br />
+
+Next, use that value to calculate the `minFps` and `maxFps` bounds for your
+target frame rate range. Cap the lower bound (`minFps`) at the resolution's
+maximum streaming frame rate calculated from `getOutputMinFrameDuration`, and
+set a higher upper bound (`maxFps`) as a catch-up window:
+
+
+```kotlin
+val maxFpsBySize = getMaxFpsBySize(cameraInfo, ImageFormat.YUV_420_888)
+val maxSupportedFps = maxFpsBySize[size] ?: return ImageAnalysis.Builder().build()
+
+// minFps is the target streaming frame rate and should be at most maxSupportedFps.
+val minFps = minOf(desiredFps, maxSupportedFps)
+// Set the upper bound to 2x minFps so the stream can catch up if frames are delayed.
+val maxFps = minFps * 2
+```
+
+<br />
+
+#### Key points about the code
+
+- Use the format that matches your use case. For [`ImageAnalysis`](https://developer.android.com/reference/kotlin/androidx/camera/core/ImageAnalysis), that's [`YUV_420_888`](https://developer.android.com/reference/kotlin/android/graphics/ImageFormat#YUV_420_888).
+- For [`VideoCapture`](https://developer.android.com/reference/kotlin/androidx/camera/video/VideoCapture), use the `Class` overloads instead: [`getOutputSizes(MediaRecorder::class.java)`](https://developer.android.com/reference/kotlin/android/hardware/camera2/params/StreamConfigurationMap#getOutputSizes(java.lang.Class%3CT%3E)) and [`getOutputMinFrameDuration(MediaRecorder::class.java, size)`](https://developer.android.com/reference/kotlin/android/hardware/camera2/params/StreamConfigurationMap#getOutputMinFrameDuration(java.lang.Class%3CT%3E,%20android.util.Size)).
+- Specify a range where `maxFps` is greater than `minFps` (such as `minFps*2`) rather than setting both bounds to the same value like `Range(minFps,
+  minFps)`. The lower bound (`minFps`) sets the target streaming frame rate and should be at most the value calculated from `getOutputMinFrameDuration`, while the upper bound (`maxFps`) acts as a catch-up window for delayed frames to prevent persistent latency. For example, \[1,2\] or \[1,3\] for a 1 FPS stream, and \[24,30\] or \[24,48\] for a 24 FPS stream.
+
+> [!NOTE]
+> **Note:** Using the lower bound as the streaming frame rate reflects current device behavior and might change on future devices.
+
+### Configure the frame rate
+
+To configure the frame rate range based on your CameraX use case:
+
+
+```kotlin
+// Create and return the ImageAnalysis builder with proper frame rate ranges
+// ImageAnalysis: OCR, AI streaming, and VPS
+val analysisBuilder = ImageAnalysis.Builder()
+    .setResolutionSelector(resolutionSelector)
+
+Camera2Interop.Extender(analysisBuilder)
+    .setCaptureRequestOption(
+        CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
+        Range(minFps, maxFps)
+    )
+return analysisBuilder.build()
+```
+
+<br />
+
+This example shows configuration for both `VideoCapture` and `ImageAnalysis`,
+but you can implement whichever use cases your app supports.
+
+### Understand how the stream behaves
+
+Keep the following system behaviors in mind while working with capture streams:
+
+- **Unsupported resolutions are rejected**: If you request a size that isn't in the list, Camera2 rejects the configuration before the stream opens.
+- **Requesting frame rates above the maximum**: If you request a minimum frame rate above the maximum supported for your resolution, the session still opens, but the target frame rate from the glasses is clamped to that supported maximum while the upper bound continues to act as the catch-up rate limit. For example, requesting \[30,60\] at 640 x 480 clamps the target frame rate to 24 FPS (behaving like \[24,60\]).
+- **Thermal throttling**: When the glasses get warm, the frame rate drops but the resolution stays the same. Build your app to handle lower or uneven frame rates, for example by checking frame timestamps rather than assuming a fixed rate.
+
+> [!NOTE]
+> **Note:** There's a known issue where the camera stream is interrupted without the phone camera permissions. Request the phone camera permissions in addition to the glasses' permissions to avoid this issue.
 
 ## Access a phone's hardware from a projected activity
 
-An [projected activity](https://developer.android.com/develop/xr/jetpack-xr-sdk/glasses/support-different-types#activity-lifecycle) can also access the phone's hardware (such as the
+A [projected activity](https://developer.android.com/develop/xr/jetpack-xr-sdk/glasses/support-different-types#activity-lifecycle) can also access the phone's hardware (such as the
 camera or microphone) by using [`createHostDeviceContext(context)`](https://developer.android.com/reference/kotlin/androidx/xr/projected/ProjectedContext#createHostDeviceContext(android.content.Context)) to get
 the host device's (phone) context:
 
 
 ```kotlin
 @OptIn(ExperimentalProjectedApi::class)
-private fun getPhoneContext(activity: ComponentActivity): Context? {
-    return try {
-        // From a projected Activity, get a context for the phone.
-        ProjectedContext.createHostDeviceContext(activity)
-    } catch (e: IllegalStateException) {
-        Log.e(TAG, "Failed to create host device context", e)
-        null
-    }
+fun getHostDeviceContext(context: Context): Context {
+    // Obtain the host device (phone) context.
+    // The `context` argument passed in can be any context (projected, host, Service, or App).
+    return ProjectedContext.createHostDeviceContext(context)
 }
 ```
 
