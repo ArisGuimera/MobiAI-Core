@@ -6,6 +6,19 @@ integrate [`CastPlayer`](https://developer.android.com/reference/androidx/media3
 
 To integrate Cast with other platforms, see the [Cast SDK](https://developers.google.com/cast/docs/developers).
 
+
+## Android skills
+
+[View on GitHub](https://github.com/android/skills/tree/main/media/media3-cast-integration)
+
+### Integrate Media3 Cast
+
+Use the Media3 Cast [Android skill](https://developer.android.com/tools/agents/android-skills) to implement Google Cast support in your app. To install the skill from the [Android CLI](https://developer.android.com/tools/agents/android-cli), run:
+
+    android skills add media3-cast-integration
+
+<br />
+
 ## Get a Cast-enabled device
 
 To test `CastPlayer`, you need a [Cast-enabled device](https://store.google.com/gb/category/connected_home?hl=en-GB). Choices include Android
@@ -20,53 +33,98 @@ dependencies to the `build.gradle` file of your app module.
 
 ### Kotlin
 
-    implementation("androidx.media3:media3-exoplayer:1.11.1")
-    implementation("androidx.media3:media3-ui:1.11.1")
-    implementation("androidx.media3:media3-session:1.11.1")
-    implementation("androidx.media3:media3-cast:1.11.1")
+```kotlin
+implementation("androidx.media3:media3-exoplayer:1.11.1")
+// Include either the Views or Jetpack Compose UI module
+implementation("androidx.media3:media3-ui:1.11.1")
+implementation("androidx.media3:media3-ui-compose-material3:1.11.1")
+implementation("androidx.media3:media3-session:1.11.1")
+implementation("androidx.media3:media3-cast:1.11.1")
+```
 
 ### Groovy
 
-    implementation "androidx.media3:media3-exoplayer:1.11.1"
-    implementation "androidx.media3:media3-ui:1.11.1"
-    implementation "androidx.media3:media3-session:1.11.1"
-    implementation "androidx.media3:media3-cast:1.11.1"
+```groovy
+implementation "androidx.media3:media3-exoplayer:1.11.1"
+// Include either the Views or Jetpack Compose UI module
+implementation "androidx.media3:media3-ui:1.11.1"
+implementation "androidx.media3:media3-ui-compose-material3:1.11.1"
+implementation "androidx.media3:media3-session:1.11.1"
+implementation "androidx.media3:media3-cast:1.11.1"
+```
 
 ## Configure your CastPlayer
 
-To configure the [`CastPlayer`](https://developer.android.com/reference/androidx/media3/cast/CastPlayer), update your `AndroidManifest.xml` file with an
-options provider.
+Initialize [`Cast`](https://developer.android.com/reference/kotlin/androidx/media3/cast/Cast) before creating a [`CastPlayer`](https://developer.android.com/reference/androidx/media3/cast/CastPlayer) or displaying any Cast UI
+widgets (such as [`MediaRouteButtonFactory`](https://developer.android.com/reference/kotlin/androidx/media3/cast/MediaRouteButtonFactory) or the [`MediaRouteButton`
+composable](https://developer.android.com/reference/kotlin/androidx/media3/cast/MediaRouteButton.composable)).
 
-### Options provider
+### Initialize `Cast`
 
-The [`CastPlayer`](https://developer.android.com/reference/androidx/media3/cast/CastPlayer) requires an options provider to configure its behavior. For a
-basic setup, you can use the [`DefaultCastOptionsProvider`](https://developer.android.com/reference/androidx/media3/cast/DefaultCastOptionsProvider) by adding it to your
-`AndroidManifest.xml` file. This uses default settings, including the default
-receiver application.
+Call `Cast.getSingletonInstance(this).initialize()` in your `Application`
+class's `onCreate()` method on the main process and main thread. Calling
+`initialize()` with no arguments uses [`CastParams.DEFAULT`](https://developer.android.com/reference/kotlin/androidx/media3/cast/CastParams#DEFAULT()), including the
+default receiver application:
 
-    <application>
-      ...
-      <meta-data
-        android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-        android:value="androidx.media3.cast.DefaultCastOptionsProvider" />
-      ...
-    </application>
 
-To customize the configuration, implement your own custom `OptionsProvider`. See
-the [CastOptions](https://developer.android.com/media/media3/cast/customize-castoptions) guide to learn how.
+### Kotlin
+
+```kotlin
+class MainApplication : Application() {
+  override fun onCreate() {
+    super.onCreate()
+    Cast.getSingletonInstance(this).initialize()
+  }
+}
+```
+
+### Java
+
+```java
+public final class MainApplication extends Application {
+  @Override
+  public void onCreate() {
+    super.onCreate();
+    Cast.getSingletonInstance(this).initialize();
+  }
+}
+```
+
+<br />
+
+Register your `Application` subclass in `AndroidManifest.xml`:
+
+```xml
+<application
+    android:name=".MainApplication">
+  ...
+</application>
+```
+
+To customize your configuration, such as setting a custom receiver application
+ID or controlling system output switcher behavior, pass a [`CastParams`](https://developer.android.com/reference/kotlin/androidx/media3/cast/CastParams) object
+to `initialize(castParams)`. See the [Configure Cast options](https://developer.android.com/media/media3/cast/customize-castoptions) guide
+to learn how.
+
+> [!NOTE]
+> **Note:** Declaring a manifest `OPTIONS_PROVIDER_CLASS_NAME` (such as [`DefaultCastOptionsProvider`](https://developer.android.com/reference/androidx/media3/cast/DefaultCastOptionsProvider)) is still supported for backwards compatibility, but isn't recommended because Cast SDK manifest options can include settings incompatible with Media3's built-in media session management.
 
 ### Add a receiver for media transfers
 
-Adding a `MediaTransferReceiver` to your manifest enables the System UI to
-discover Cast-enabled devices on the network and reroute media without opening
-the app activity. For example, a user can change the device playing your app's
-media from the [media notification](https://developer.android.com/media/implement/surfaces/mobile).
+To allow the System UI to discover Cast-enabled devices on the network and
+reroute media without opening your app activity (for example, from the
+[media notification](https://developer.android.com/media/implement/surfaces/mobile)):
 
-    <application>
-      ...
-      <receiver android:name="androidx.mediarouter.media.MediaTransferReceiver" />
-      ...
-    </application>
+- **Android API level 37 and higher** : When using `Cast.initialize()`, system output switcher integration is controlled by `CastParams.Builder.setSystemOutputSwitcherEnabled()` (enabled by default when your app targets API level 37 or higher), without declaring `MediaTransferReceiver` in `AndroidManifest.xml`.
+- **Android API level 36 and earlier** (or when using manifest-provided Cast options): Add `MediaTransferReceiver` to your `AndroidManifest.xml`:
+
+```xml
+<application>
+  ...
+  <receiver android:name="androidx.mediarouter.media.MediaTransferReceiver" />
+  ...
+</application>
+```
 
 ## Build a CastPlayer
 
@@ -147,32 +205,33 @@ best choice depends on your app's design and requirements.
 
 #### Add a Composable `MediaRouteButton` to the Player
 
-You can add the [`MediaRouteButton`](https://developer.android.com/reference/androidx/mediarouter/app/MediaRouteButton) Composable to your player's UI. For more
-information, see the [Compose](https://developer.android.com/media/media3/ui/compose) guide.
+Add the [`MediaRouteButton` composable](https://developer.android.com/reference/kotlin/androidx/media3/cast/MediaRouteButton.composable) to your
+Compose player UI after initializing [`Cast`](https://developer.android.com/reference/kotlin/androidx/media3/cast/Cast). To keep playback controls visible
+while the in-app device picker dialog is open, hoist a [`MediaRouteButtonState`](https://developer.android.com/reference/kotlin/androidx/media3/cast/MediaRouteButtonState)
+with [`rememberMediaRouteButtonState`](https://developer.android.com/reference/kotlin/androidx/media3/cast/rememberMediaRouteButtonState.composable) and observe `isPickerVisible`. You can
+customize the button's icon tint with `LocalContentColor`. For more information
+on Compose player layouts, see the [Compose](https://developer.android.com/media/media3/ui/compose) guide.
 
 
 ```kotlin
 @Composable
 fun PlayerComposeView(player: Player, modifier: Modifier = Modifier) {
-  var controlsVisible by remember { mutableStateOf(false) }
+  var showControls by remember { mutableStateOf(true) }
+  val mediaRouteButtonState = rememberMediaRouteButtonState()
 
-  Box(
-    modifier = modifier.clickable { controlsVisible = true },
-    contentAlignment = Alignment.Center,
-  ) {
-    PlayerSurface(player = player, modifier = modifier)
-    AnimatedVisibility(visible = controlsVisible, enter = fadeIn(), exit = fadeOut()) {
-      Box(modifier = Modifier.fillMaxSize()) {
-        MediaRouteButton(modifier = Modifier.align(Alignment.TopEnd))
-        PrimaryControls(player = player, modifier = Modifier.align(Alignment.Center))
+  Player(
+    player = player,
+    modifier = modifier.clickable { showControls = !showControls },
+    showControls = showControls || mediaRouteButtonState.isPickerVisible,
+    topControls = {
+      PlayerDefaults.TopControls(player, Modifier.fillMaxWidth()) {
+        MediaRouteButton(
+          modifier = Modifier.align(Alignment.CenterEnd),
+          state = mediaRouteButtonState,
+        )
       }
-    }
-  }
-}
-
-@Composable
-fun PrimaryControls(player: Player, modifier: Modifier = Modifier) {
-  // ...
+    },
+  )
 }
 ```
 
@@ -180,7 +239,7 @@ fun PrimaryControls(player: Player, modifier: Modifier = Modifier) {
 
 #### Add the `MediaRouteButton` to the PlayerView
 
-You can add the [`MediaRouteButton`](https://developer.android.com/reference/androidx/mediarouter/app/MediaRouteButton) directly within the [PlayerView](https://developer.android.com/guide/topics/media/ui/playerview)'s UI
+You can add the [`MediaRouteButton`](https://developer.android.com/reference/androidx/mediarouter/app/MediaRouteButton) directly within the [PlayerView](https://developer.android.com/media/media3/ui/playerview)'s UI
 controls. After setting the [MediaController](https://developer.android.com/guide/topics/media/session/mediacontroller) as the player for your
 `PlayerView`, provide a `MediaRouteButtonViewProvider` to display the Cast
 button on the Player.
@@ -216,13 +275,15 @@ public void onStart() {
 To set up a [`MediaRouteButton`](https://developer.android.com/reference/androidx/mediarouter/app/MediaRouteButton) in the app bar menu, create an XML menu and
 override `onCreateOptionsMenu` in your `Activity`.
 
-    <menu xmlns:android="http://schemas.android.com/apk/res/android"
-             xmlns:app="http://schemas.android.com/apk/res-auto">
-      <item android:id="@+id/media_route_menu_item"
-        android:title="@string/media_route_menu_title"
-        app:showAsAction="always"
-        app:actionProviderClass="androidx.mediarouter.app.MediaRouteActionProvider"/>
-    </menu>
+```xml
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+         xmlns:app="http://schemas.android.com/apk/res-auto">
+  <item android:id="@+id/media_route_menu_item"
+    android:title="@string/media_route_menu_title"
+    app:showAsAction="always"
+    app:actionProviderClass="androidx.mediarouter.app.MediaRouteActionProvider"/>
+</menu>
+```
 
 
 ### Kotlin
@@ -285,11 +346,13 @@ public boolean onCreateOptionsMenu(Menu menu) {
 
 You can set up a [`MediaRouteButton`](https://developer.android.com/reference/androidx/mediarouter/app/MediaRouteButton) in your activity layout.xml.
 
-      <androidx.mediarouter.app.MediaRouteButton
-          android:id="@+id/media_route_button"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          app:mediaRouteButtonTint="@android:color/white" />
+```xml
+  <androidx.mediarouter.app.MediaRouteButton
+      android:id="@+id/media_route_button"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      app:mediaRouteButtonTint="@android:color/white" />
+```
 
 To complete the setup for the [`MediaRouteButton`](https://developer.android.com/reference/androidx/mediarouter/app/MediaRouteButton), use the Media3 Cast
 `MediaRouteButtonFactory` in your `Activity` code.

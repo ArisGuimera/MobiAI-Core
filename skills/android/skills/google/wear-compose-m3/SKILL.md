@@ -1,18 +1,22 @@
 ---
 name: wear-compose-m3
 description: Guidance for Wear OS Compose Material3 (Wear Compose Material 3 / Wear
-  Compose Material3) watch and wearable apps. Covers creating, updating, and migrating
-  projects (Material 2.5 and Horologist migration) using androidx.wear.compose.material3,
+  Compose Material3) Android watch and wearable apps. Covers creating, updating, and
+  migrating projects (from XML Views, Material 2.5, and Horologist) using androidx.wear.compose.material3,
   androidx.wear.compose.foundation, and androidx.wear.compose.navigation3, including
-  AppScaffold, ScreenScaffold, TransformingLazyColumn, ambient mode, and previews.
+  AppScaffold, ScreenScaffold, TransformingLazyColumn, one-handed gestures, ambient
+  mode, and previews. Don't use for mobile, tablet, or TV Compose apps.
 license: Complete terms in LICENSE.txt
 metadata:
   author: Google LLC
-  last-updated: '2026-10-14'
+  last-updated: '2026-11-24'
   keywords:
   - Wear OS
   - Compose
   - Material3
+  - XML Views
+  - ViewBinding
+  - WearableRecyclerView
   - Horologist
   - TransformingLazyColumn
   - ScalingLazyColumn
@@ -22,6 +26,8 @@ metadata:
   - SwipeDismissableSceneStrategy
   - Material 2.5
   - ambient mode
+  - one-handed gestures
+  - oneHandedGesture
 ---
 
 ## Prerequisites and compatibility
@@ -32,27 +38,28 @@ metadata:
 3. **Strict compliance:** If a version is listed as stable, you MUST use it, unless overridden by the user. Do not downgrade based on initial "Unresolved reference" errors in the editor or outdated web search results.
 4. **Kotlin \& Compose compiler:** Use Kotlin **2.0.0+** with the `org.jetbrains.kotlin.plugin.compose` Gradle plugin.
 5. **Min SDK:** Ensure `minSdk` is at least **25**.
-6. **Compile SDK \& AGP:** Ensure `compileSdk` and AGP meet the library's AAR metadata floors (`compileSdk >= 35` and `AGP >= 8.6.0` for `1.6.x`; `compileSdk >= 37` and `AGP >= 9.1.0` for `1.7.x`).
+6. **Compile SDK \& AGP:** Ensure `compileSdk` and AGP meet the library's AAR metadata floors (`compileSdk >= 35` and `AGP >= 8.6.0` for `1.6.x`; `compileSdk >= 37` and `AGP >= 9.1.0` for `1.7.x`). Whenever you upgrade `androidx.wear.compose` to `1.7.x` in `libs.versions.toml` or `build.gradle.kts`, you **MUST** also update `compileSdk = 37` (or higher) in `app/build.gradle.kts`.
 
 ## Gotchas
 
-1. **Mandatory sync and validation:** After updating versions in `libs.versions.toml` or `build.gradle.kts`, perform a Gradle sync (or `./gradlew assembleDebug`) before refactoring, and run `./gradlew assembleDebug` after refactoring to verify the build.
+1. **Mandatory sync and validation:** After updating versions in `libs.versions.toml` or `build.gradle.kts`, perform a Gradle sync (or `./gradlew assembleDebug`) before refactoring, and run `./gradlew assembleDebug` after refactoring to verify the build. Do **NOT** rely on `./gradlew compileDebugKotlin` alone, because it skips `:app:checkDebugAarMetadata` and hides `compileSdk` mismatches.
 2. **Prohibition of guessing (error protocol):** If you encounter an 'Unresolved Reference' or API mismatch after a successful sync, do not attempt to 'fix' it by downgrading the library version.
 
 ## Capabilities and tools
 
 ### Capability 1: Migration, updates, and adding features
 
-Use this guidance when migrating from an older version of Wear OS Compose or
-Horologist, updating an existing Wear Compose Material3 project, or adding
-features.
+Use this guidance when migrating from XML Views, an older version of Wear OS
+Compose, or Horologist, updating an existing Wear Compose Material3 project, or
+adding features.
 
 1. Unless otherwise indicated by the developer, use the latest stable version of Wear Compose Material3 from `{VERSION}` (superseding any literal version strings in the migration guide).
 2. When migrating from Material 2.5 or Horologist, read the [migration guide](references/android/training/wearables/compose/migrate-to-material3.md) and use its official component mappings.
-3. Before refactoring any component (for example, `Chip` -\> `Button`), check the parameter names, slot types, and "Expressive" design tokens.
-4. Do not use the Horologist Composables, Compose Layout, or Compose Material libraries; replace Horologist components with Wear Compose M3 equivalents (`AppScaffold` -\> M3 `AppScaffold`, `ScreenScaffold` -\> M3 `ScreenScaffold`, `ScalingLazyColumn` -\> `TransformingLazyColumn`, `ResponsiveListHeader` -\> `ListHeader`, `PagerScreen` -\> `HorizontalPagerScaffold`, `Chip` -\> `Button`, `Confirmation` -\> `ConfirmationDialog`).
-5. **Always** check against the component guidance in Capability 3.
-6. Expect screenshot tests to fail when migrating or updating components: expected defaults for padding and positioning will have changed. Do not seek to artificially match the previous screenshot, but give preference to the Material3 defaults.
+3. When migrating from XML Views (`res/layout/*.xml`, `ViewBinding`, `WearableRecyclerView`, `ConstraintLayout`, or `MotionLayout`), follow **Capability 4: Migrating from XML Views** and the component checklist in Capability 3.
+4. Before refactoring any component (for example, `Chip` -\> `Button`), check the parameter names, slot types, and "Expressive" design tokens.
+5. Do not use the Horologist Composables, Compose Layout, or Compose Material libraries; replace Horologist components with Wear Compose M3 equivalents (`AppScaffold` -\> M3 `AppScaffold`, `ScreenScaffold` -\> M3 `ScreenScaffold`, `ScalingLazyColumn` -\> `TransformingLazyColumn`, `ResponsiveListHeader` -\> `ListHeader`, `PagerScreen` -\> `HorizontalPagerScaffold`, `Chip` -\> `Button`, `Confirmation` -\> `ConfirmationDialog`).
+6. **Always** check against the component guidance in Capability 3.
+7. Expect screenshot tests to fail when migrating or updating components: expected defaults for padding and positioning will have changed. Do not seek to artificially match the previous screenshot, but give preference to the Material3 defaults.
 
 ### Capability 2: Component samples
 
@@ -258,7 +265,7 @@ the component syntax.
      - Note: This is a scoped modifier available within `TransformingLazyColumnItemScope`.
    - \[ \] Ensure items morph and scale (apply to components **within** `TransformingLazyColumn`, not the list itself):
      - \[ \] Use `Modifier.transformedHeight(this, transformationSpec)`.
-     - \[ \] Use `transformation = SurfaceTransformation(transformationSpec)`.
+     - \[ \] Use `transformation = SurfaceTransformation(transformationSpec)` (`androidx.wear.compose.material3.SurfaceTransformation`).
    - \[ \] If configuring a list for snapping, use `flingBehavior` and `rotaryScrollableBehavior` **together**:
 
 
@@ -318,14 +325,14 @@ the component syntax.
 
    <br />
 
-6. `Column`
+6. `Column` and `Box` (non-scrolling layouts)
 
-   - \[ \] USE as a direct child of `ScreenScaffold` *if* the screen will **never** scroll, even with the largest system font.
+   - \[ \] Use `Column` or `Box` as a direct child of `ScreenScaffold` *if* the screen is a fixed spatial or radial layout (see Capability 4) or will **never** scroll, even with the largest system font.
    - \[ \] Use `TransformingLazyColumn` instead for all other cases.
 7. Styles
 
    - \[ \] Do **NOT** hard-code text sizes, use `typography` from `MaterialTheme`.
-   - \[ \] Do **NOT** hard-code colors, use `colorScheme` from `MaterialTheme`.
+   - \[ \] Do **NOT** hard-code colors in composables; use `colorScheme` from `MaterialTheme` (define custom brand or semantic colors in a custom `ColorScheme` or as the `dynamicColorScheme` fallback).
 8. Use component defaults:
 
    - \[ \] Components such as `Button` have a corresponding `ButtonDefaults` object.
@@ -339,6 +346,8 @@ the component syntax.
 10. Ambient mode
 
     - \[ \] Use `LocalAmbientModeManager` (provided by `CompositionLocalProvider` and `rememberAmbientModeManager()`) instead of `AmbientLifecycleObserver`.
+    - \[ \] Use `AmbientTickEffect` for periodic (\~once-per-minute) UI state updates in ambient mode instead of `onUpdateAmbient()` or legacy `AlarmManager` ambient refresh loops.
+    - \[ \] Do **NOT** manually shift UI elements when `isBurnInProtectionRequired` is `true`; the system handles burn-in shifting (`ScreenScaffold` already provides safe edge padding).
 11. Navigation
 
     - \[ \] When adding navigation fresh, use Navigation3 (`androidx.wear.compose:compose-navigation3`).
@@ -349,3 +358,34 @@ the component syntax.
 13. `HorizontalPager` or `VerticalPager`
 
     - \[ \] Use the Composable hierarchy in this order: `AppScaffold`, `HorizontalPagerScaffold`, `HorizontalPager`, `AnimatedPage`, `ScreenScaffold`. Or similarly for `VerticalPager`.
+14. One-handed gestures (`androidx.wear.compose.material3.onehandedgesture`)
+
+    - \[ \] Key APIs (requires Wear Compose Material3 `1.7.0+` and `compileSdk = 37`):
+      - `rememberOneHandedGestureConfiguration(action =
+        OneHandedGestureAction.Primary, gestureId = "...")`
+      - `remember { OneHandedGestureClickIndicatorState() }`
+      - `Modifier.oneHandedGesture(gestureConfiguration = gestureConfig,
+        onGestureLabel = "...", interactionSource = interactionSource,
+        onGestureAvailable = { ... }, onGesture = { ... })`
+      - `OneHandedGestureClickIndicator(gestureConfiguration =
+        gestureConfig, state = indicatorState) { ... }`
+    - \[ \] Place `OneHandedGestureClickIndicator` **inside** the button or card `content` slot (wrapping the inner `Icon`, `Text`, or `ButtonDefaults.Content`), **NEVER** around the outer `Button`, `IconButton`, or `Card` (wrapping the outer component hides its background and border during the hint animation).
+    - \[ \] Pass the same `MutableInteractionSource` instance to both the clickable component and `Modifier.oneHandedGesture`.
+    - \[ \] In `1.7.x`, guard `showIndicator()` in `onGestureAvailable` with a remembered boolean flag (resetting on `Lifecycle.Event.ON_STOP` using `LifecycleEventEffect`) or remember the `Modifier.oneHandedGesture` instance so recompositions (such as toggling `"play"`/`"pause"` labels) do not replay the hint animation.
+    - \[ \] You must pass an explicit, stable `gestureId` string to `rememberOneHandedGestureConfiguration` when a gesture-enabled component is inside conditional `if`/`else` branches, and you must provide `CompositionLocalProvider(LocalOneHandedGestureEnabled provides
+      enabled)` when the control has an `enabled` parameter.
+
+### Capability 4: Migrating from XML Views
+
+Use this guidance when migrating legacy Wear OS XML View layouts
+(`res/layout/*.xml`, `ViewBinding`, `findViewById`) to Wear Compose Material3.
+Verify the implementation against **Capability 3: Component guidance**.
+
+1. **Preserve spatial layouts versus lists:**
+   - Convert vertical or scrollable XML layouts (`WearableRecyclerView`, `ScrollView`, stacked controls) to `AppScaffold` -\> `ScreenScaffold` -\> `TransformingLazyColumn` (with `EdgeButton` for a primary bottom action). Never copy `Horologist` (`com.google.android.horologist.*`) or `Column(Modifier.verticalScroll)` from sibling modules. If `libs.versions.toml` defines an older `1.0.0-alpha*` of `compose-material3`, upgrade it to stable `{VERSION}`.
+   - **Do NOT flatten radial or fixed spatial layouts** (for example, 4-way directional controls, media or recorder HUDs, and dials) into a `TransformingLazyColumn`. Keep them in a non-scrolling `Box` inside `ScreenScaffold` so all controls remain visible at once.
+2. **Component mappings:**
+   - `ProgressBar` in a radial or watch layout (even if styled horizontal in XML) -\> full-screen perimeter `CircularProgressIndicator(modifier = Modifier.fillMaxSize(), ...)`.
+   - Circular `ImageButton` or clickable `ImageView` controls -\> `FilledIconButton`, `FilledTonalIconButton`, or `IconToggleButton` (for stateful toggles). Don't build custom `Box` + `Modifier.clickable` circles.
+   - `ConfirmationOverlay` -\> `ConfirmationDialog`, `SuccessConfirmationDialog`, `FailureConfirmationDialog`, or `OpenOnPhoneDialog` (use `confirmationDialogCurvedText` or `openOnPhoneDialogCurvedText`, or pass `curvedText = null` when the original overlay had no message text).
+3. **Cleanup:** Delete migrated `res/layout/*.xml` and unused `res/drawable/*.xml` files. In the migrated module's `build.gradle` or `build.gradle.kts`, remove `viewBinding` and remove legacy View dependencies (`implementation(libs.androidx.wear)` or `androidx.wear:wear`, `constraintlayout`, `recyclerview`, `percentlayout`).
