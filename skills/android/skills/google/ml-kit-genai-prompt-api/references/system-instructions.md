@@ -12,12 +12,12 @@ Common use cases include:
 ## Prerequisites
 
 System instructions work on devices running Gemini Nano V3 and higher. For a
-list of supported devices, see [Prompt API device support](https://developer.android.com/ml-kit/genai#prompt-device).
+list of supported devices, see [Prompt API device support](https://developers.google.com/ml-kit/genai#prompt-device).
 
 ## Limitations
 
 We don't recommend using system instructions with
-[prefix caching](https://developer.android.com/agents/skills/device-ai/prompt-api/references/prefix-caching). In general, use system instructions for
+[prefix caching](https://developer.android.com/agents/skills/device-ai/ml-kit-genai-prompt-api/references/prefix-caching). In general, use system instructions for
 short instructions that define how the model should behave; use prefix
 caching if you need to repeat a large part of your prompt across queries and
 need to optimize performance.
@@ -27,37 +27,41 @@ need to optimize performance.
 To provide system instructions, create a `SystemInstruction` object and pass it
 to the `GenerateContentRequest` builder:
 
-    import com.google.mlkit.genai.prompt.SystemInstruction
-    import com.google.mlkit.genai.prompt.TextPart
-    import com.google.mlkit.genai.prompt.generateContentRequest
+```kotlin
+import com.google.mlkit.genai.prompt.SystemInstruction
+import com.google.mlkit.genai.prompt.TextPart
+import com.google.mlkit.genai.prompt.generateContentRequest
 
-    // 1. Define the system instruction
-    val systemInstruction =
-        SystemInstruction("You are a concise assistant. Answer in 2 sentences or less.")
+// 1. Define the system instruction
+val systemInstruction =
+    SystemInstruction("You are a concise assistant. Answer in 2 sentences or less.")
 
-    // 2. Create the request
-    val request = generateContentRequest(TextPart("How does photosynthesis work?")) {
-        this.systemInstruction = systemInstruction
-    }
+// 2. Create the request
+val request = generateContentRequest(TextPart("How does photosynthesis work?")) {
+    this.systemInstruction = systemInstruction
+}
 
-    // 3. Run inference
-    try {
-        val response = generativeModel.generateContent(request)
-        println(response.candidates.firstOrNull()?.text)
-    } catch (e: GenAiException) {
-        // Handle SDK-specific exceptions
-    }
+// 3. Run inference
+try {
+    val response = generativeModel.generateContent(request)
+    println(response.candidates.firstOrNull()?.text)
+} catch (e: GenAiException) {
+    // Handle SDK-specific exceptions
+}
+```
 
 You can further simplify the code by passing the system instructions directly
 into the `generateContentRequest` request builder:
 
-    val request = generateContentRequest(
-        SystemInstruction("You are a pirate. Speak like one."),
-        TextPart("What is the weather like today?")
-    ) {
-        // Optional configurations like temperature
-        temperature = 0.7f
-    }
+```kotlin
+val request = generateContentRequest(
+    SystemInstruction("You are a pirate. Speak like one."),
+    TextPart("What is the weather like today?")
+) {
+    // Optional configurations like temperature
+    temperature = 0.7f
+}
+```
 
 ## Best practices
 

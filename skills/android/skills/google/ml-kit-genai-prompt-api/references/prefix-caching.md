@@ -11,8 +11,8 @@ this feature if you're providing an image in your prompt.
 
 There are two approaches to implement prefix caching: implicit or explicit:
 
-- [Implicit (automatic) prefix caching](https://developer.android.com/agents/skills/device-ai/ml-kit-genai-prompt-api/references/prefix-caching#implicit) is a lightweight approach where the application only needs to define a shared portion of the prompt.
-- [Explicit (manual) prefix caching](https://developer.android.com/agents/skills/device-ai/ml-kit-genai-prompt-api/references/prefix-caching#explicit) allows applications to have more control over caches, including cache creation, querying, and deletion.
+- **Implicit (automatic) prefix caching** is a lightweight approach where the application only needs to define a shared portion of the prompt.
+- **Explicit (manual) prefix caching** allows applications to have more control over caches, including cache creation, querying, and deletion.
 
 ## Use prefix caching implicitly
 
@@ -21,25 +21,29 @@ To enable prefix caching, add the shared portion of the prompt to the
 
 ### Kotlin
 
-    val promptPrefix = "Reverse the given sentence: "
-    val dynamicSuffix = "Hello World"
+```kotlin
+val promptPrefix = "Reverse the given sentence: "
+val dynamicSuffix = "Hello World"
 
-    val result = generativeModel.generateContent(
-      generateContentRequest(TextPart(dynamicSuffix)) {
-        promptPrefix = PromptPrefix(promptPrefix)
-      }
-    )
+val result = generativeModel.generateContent(
+  generateContentRequest(TextPart(dynamicSuffix)) {
+    promptPrefix = PromptPrefix(promptPrefix)
+  }
+)
+```
 
 ### Java
 
-    String promptPrefix = "Reverse the given sentence: ";
-    String dynamicSuffix = "Hello World";
+```java
+String promptPrefix = "Reverse the given sentence: ";
+String dynamicSuffix = "Hello World";
 
-    GenerateContentResponse response = generativeModelFutures.generateContent(
-        new GenerateContentRequest.Builder(new TextPart(dynamicSuffix))
-        .setPromptPrefix(new PromptPrefix(promptPrefix))
-        .build())
-        .get();
+GenerateContentResponse response = generativeModelFutures.generateContent(
+    new GenerateContentRequest.Builder(new TextPart(dynamicSuffix))
+    .setPromptPrefix(new PromptPrefix(promptPrefix))
+    .build())
+    .get();
+```
 
 In the preceding snippet, the `dynamicSuffix` is passed as the main content, and
 the `promptPrefix` is provided separately.
@@ -61,7 +65,7 @@ the following storage considerations in mind:
 - The number of caches is managed by an LRU (Least Recently Used) mechanism. Least used caches are deleted automatically when exceeding the max total cache amount.
 - Prompt cache sizes are dependent on the length of the prefix.
 - To clear all caches created from prefix caching, use the
-  [`generativeMode.clearImplicitCaches()`](https://developer.android.com/android/reference/kotlin/com/google/mlkit/genai/prompt/GenerativeModel#clearCaches%28%29) method.
+  [`generativeModel.clearImplicitCaches()`](https://developers.google.com/android/reference/kotlin/com/google/mlkit/genai/prompt/GenerativeModel#clearImplicitCaches()) method.
 
   > [!NOTE]
   > **Note:** The `clearImplicitCaches()` method is experimental and may change in the future.
@@ -78,69 +82,82 @@ perform inference:
 
 ### Kotlin
 
-    val cacheName = "my_cache"
-    val promptPrefix = "Reverse the given sentence: "
-    val dynamicSuffix = "Hello World"
+```kotlin
+val cacheName = "my_cache"
+val promptPrefix = "Reverse the given sentence: "
+val dynamicSuffix = "Hello World"
 
-    // Create a cache
-    val cacheRequest = createCachedContextRequest(cacheName, PromptPrefix(promptPrefix))
-    val cache = generativeModel.caches.create(cacheRequest)
+// Create a cache
+val cacheRequest = createCachedContextRequest(cacheName, PromptPrefix(promptPrefix))
+val cache = generativeModel.caches.create(cacheRequest)
 
-    // Run inference with the cache
-    val response = generativeModel.generateContent(
-      generateContentRequest(TextPart(dynamicSuffix)) {
-        cachedContextName = cache.name
-      }
-    )
+// Run inference with the cache
+val response = generativeModel.generateContent(
+  generateContentRequest(TextPart(dynamicSuffix)) {
+    cachedContextName = cache.name
+  }
+)
+```
 
 ### Java
 
-    String cacheName = "my_cache";
-    String promptPrefix = "Reverse the given sentence: ";
-    String dynamicSuffix = "Hello World";
+```java
+String cacheName = "my_cache";
+String promptPrefix = "Reverse the given sentence: ";
+String dynamicSuffix = "Hello World";
 
-    // Create a cache
-    CachedContext cache = cachesFutures.create(
-      new CreateCachedContextRequest.Builder(cacheName, new PromptPrefix(promptPrefix))
-      .build())
-      .get();
+CachesFutures cachesFutures =
+    CachesFutures.from(Generation.INSTANCE.getClient());
 
-    // Run inference with the cache
-    GenerateContentResponse response = generativeModelFutures.generateContent(
-      new GenerateContentRequest.Builder(new TextPart(dynamicSuffix))
-      .setCachedContextName(cache.getName())
-      .build())
-      .get();
+// Create a cache
+CachedContext cache = cachesFutures.create(
+  new CreateCachedContextRequest.Builder(cacheName, new PromptPrefix(promptPrefix))
+  .build())
+  .get();
+
+// Run inference with the cache
+GenerateContentResponse response = generativeModelFutures.generateContent(
+  new GenerateContentRequest.Builder(new TextPart(dynamicSuffix))
+  .setCachedContextName(cache.getName())
+  .build())
+  .get();
+```
 
 This example demonstrates how to query, retrieve, and delete explicitly managed
 caches using `generativeModel.caches`:
 
 ### Kotlin
 
-    val cacheName = "my_cache"
+```kotlin
+val cacheName = "my_cache"
 
-    // Query pre-created caches
-    for (cache in generativeModel.caches.list()) {
-      // Do something with cache
-    }
+// Query pre-created caches
+for (cache in generativeModel.caches.list()) {
+  // Do something with cache
+}
 
-    // Get specific cache
-    val cache = generativeModel.caches.get(cacheName)
+// Get specific cache
+val cache = generativeModel.caches.get(cacheName)
 
-    // Delete a pre-created cache
-    generativeModel.caches.delete(cacheName)
+// Delete a pre-created cache
+generativeModel.caches.delete(cacheName)
+```
 
 ### Java
 
-    String cacheName = "my_cache";
+```java
+String cacheName = "my_cache";
+CachesFutures cachesFutures =
+    CachesFutures.from(Generation.INSTANCE.getClient());
 
-    // Query pre-created caches
-    for (PrefixCache cache : cachesFutures.list().get()) {
-      // Do something with cache
-    }
+// Query pre-created caches
+for (CachedContext cache : cachesFutures.list().get()) {
+  // Do something with cache
+}
 
-    // Get specific cache
-    PrefixCache cache = cachesFutures.get(cacheName).get();
+// Get specific cache
+CachedContext cache = cachesFutures.get(cacheName).get();
 
-    // Delete a pre-created cache
-    cachesFutures.delete(cacheName);
+// Delete a pre-created cache
+cachesFutures.delete(cacheName);
+```

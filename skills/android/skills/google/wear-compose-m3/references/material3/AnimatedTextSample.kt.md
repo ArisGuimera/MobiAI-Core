@@ -41,12 +41,13 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.rememberAnimatedTextFontRegistry
 import kotlinx.coroutines.launch
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun AnimatedTextSample() {
     val scope = rememberCoroutineScope()
     val animatable = remember { Animatable(0f) }
-    val animate = {
+    fun animate() {
         scope.launch {
             // Animate from 0 to 1 and then back to 0.
             animatable.animateTo(1f)
@@ -75,6 +76,7 @@ fun AnimatedTextSample() {
     LaunchedEffect(Unit) { animate() }
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun AnimatedTextSampleButtonResponse() {
@@ -127,6 +129,7 @@ fun AnimatedTextSampleButtonResponse() {
     }
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun AnimatedTextSampleSharedFontRegistry() {

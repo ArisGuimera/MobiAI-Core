@@ -16,7 +16,7 @@ the following reasons:
 
 ## Android skills
 
-[View on GitHub](https://github.com/android/skills/blob/main/testing/testing-setup)
+[View on GitHub](https://github.com/android/skills/tree/main/testing/testing-setup)
 
 ### Create screenshot tests
 
@@ -47,27 +47,31 @@ following steps:
 In your project's root `gradle.properties` file, enable screenshot testing and
 test suite support:
 
-    android.experimental.enableScreenshotTest=true
-    android.experimental.testSuiteSupport=true
+```properties
+android.experimental.enableScreenshotTest=true
+android.experimental.testSuiteSupport=true
+```
 
 ### 2. Configure the test suite in the `build.gradle.kts` file
 
 In your module's `build.gradle.kts` file, define a screenshot test suite within
 the `testOptions` block:
 
-    android {
-        testOptions {
-            screenshotTests.create("screenshotTest") { // suiteName can be customized (for example, "uiTests")
-                engineVersion = "0.0.1-alpha16"
-                targetVariants.add("demoDebug") // Add specific variants to test
+```kotlin
+android {
+    testOptions {
+        screenshotTests.create("screenshotTest") { // suiteName can be customized (for example, "uiTests")
+            engineVersion = "0.0.1-alpha16"
+            targetVariants.add("demoDebug") // Add specific variants to test
 
-                dependencies {
-                    implementation(libs.androidx.compose.ui.tooling)
-                    implementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha16")
-                }
+            dependencies {
+                implementation(libs.androidx.compose.ui.tooling)
+                implementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha16")
             }
         }
     }
+}
+```
 
 ### 3. Create the test source set
 
@@ -84,21 +88,23 @@ For example, for a suite named `screenshotTest`:
 Annotate composables with `@PreviewTest` and standard `@Preview` or
 multi-preview annotations:
 
-    package com.example.app
+```kotlin
+package com.example.app
 
-    import androidx.compose.runtime.Composable
-    import androidx.compose.ui.tooling.preview.Preview
-    import com.android.tools.screenshot.PreviewTest
-    import com.example.app.ui.theme.AppTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
+import com.android.tools.screenshot.PreviewTest
+import com.example.app.ui.theme.AppTheme
 
-    @PreviewTest
-    @Preview(showBackground = true)
-    @Composable
-    fun ForYouScreenPreview() {
-        AppTheme {
-            ForYouScreen(isSyncing = false)
-        }
+@PreviewTest
+@Preview(showBackground = true)
+@Composable
+fun ForYouScreenPreview() {
+    AppTheme {
+        ForYouScreen(isSyncing = false)
     }
+}
+```
 
 ## Run screenshot tests
 
@@ -109,8 +115,8 @@ target, and variants.
 
 Render composable previews and store the golden baseline reference images:
 
-- **Linux and macOS** : `./gradlew update{SuiteName}{Target}{Variant}TestSuite` (for example, `./gradlew updateScreenshotTestDefaultDemoDebugTestSuite`)
-- **Windows** : `gradlew updateScreenshotTestDefaultDemoDebugTestSuite`
+- **Linux and macOS** : `./gradlew update{Variant}{SuiteName}{Target}TestSuite` (for example, `./gradlew updateDemoDebugScreenshotTestDefaultTestSuite`)
+- **Windows** : `gradlew updateDemoDebugScreenshotTestDefaultTestSuite`
 
 Reference images are generated and saved at:
 
@@ -120,14 +126,14 @@ Reference images are generated and saved at:
 
 Render fresh screenshots and compare them against reference images:
 
-- **Linux and macOS** : `./gradlew test{SuiteName}{Target}{Variant}TestSuite` (for example, `./gradlew testScreenshotTestDefaultDemoDebugTestSuite`)
-- **Windows** : `gradlew testScreenshotTestDefaultDemoDebugTestSuite`
+- **Linux and macOS** : `./gradlew test{Variant}{SuiteName}{Target}TestSuite` (for example, `./gradlew testDemoDebugScreenshotTestDefaultTestSuite`)
+- **Windows** : `gradlew testDemoDebugScreenshotTestDefaultTestSuite`
 
 ## Inspect test reports
 
 If differences are detected or tests fail, AGP generates an HTML test report.
 
-- **Report location** : `{module}/build/reports/tests/{taskName}/index.html` (for example, `app/build/reports/tests/testScreenshotTestDefaultDemoDebugTestSuite/index.html`)
+- **Report location** : `{module}/build/reports/tests/{taskName}/index.html` (for example, `app/build/reports/tests/testDemoDebugScreenshotTestDefaultTestSuite/index.html`)
 
 The updated report includes:
 
@@ -144,38 +150,42 @@ update your Gradle configuration and task commands.
 
 #### Legacy standalone plugin (deprecated)
 
-    // In build.gradle.kts
-    plugins {
-        alias(libs.plugins.screenshot)
-    }
+```kotlin
+// In build.gradle.kts
+plugins {
+    alias(libs.plugins.screenshot)
+}
 
-    dependencies {
-        screenshotTestImplementation(libs.androidx.compose.ui.tooling)
-        screenshotTestImplementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha16")
-    }
+dependencies {
+    screenshotTestImplementation(libs.androidx.compose.ui.tooling)
+    screenshotTestImplementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha16")
+}
+```
 
 #### AGP test suites (recommended)
 
-    // In build.gradle.kts
-    android {
-        testOptions {
-            screenshotTests.create("screenshotTest") {
-                engineVersion = "0.0.1-alpha16"
-                targetVariants.add("demoDebug")
+```kotlin
+// In build.gradle.kts
+android {
+    testOptions {
+        screenshotTests.create("screenshotTest") {
+            engineVersion = "0.0.1-alpha16"
+            targetVariants.add("demoDebug")
 
-                dependencies {
-                    implementation(libs.androidx.compose.ui.tooling)
-                    implementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha16")
-                }
+            dependencies {
+                implementation(libs.androidx.compose.ui.tooling)
+                implementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha16")
             }
         }
     }
+}
+```
 
 ### Tasks and paths mapping
 
 | Concept | Legacy setup (deprecated) | AGP test suites (recommended) |
 |---|---|---|
-| **Update task** | `./gradlew updateDebugScreenshotTest` | `./gradlew update{SuiteName}{Target}{Variant}TestSuite` |
-| **Test task** | `./gradlew validateDebugScreenshotTest` | `./gradlew test{SuiteName}{Target}{Variant}TestSuite` |
+| **Update task** | `./gradlew updateDebugScreenshotTest` | `./gradlew update{Variant}{SuiteName}{Target}TestSuite` |
+| **Test task** | `./gradlew validateDebugScreenshotTest` | `./gradlew test{Variant}{SuiteName}{Target}TestSuite` |
 | **Reference path** | `src/screenshotTestDebug/reference` | `src/{suiteName}{Target}{Variant}/reference` |
 | **Report path** | `build/reports/screenshotTest/debug/` | `build/reports/tests/{taskName}/` |

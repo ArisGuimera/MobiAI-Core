@@ -11,11 +11,16 @@ second; both run on the CPU and the GPU.
 The other files in a repository are other builds of the same model:
 
 - Other quantizations and context lengths. The Qwen3 card lists each file with its quantization, its context length in tokens, and its size.
+- Builds that need a newer `litertlm-android` than the skill's 0.20.0, as their card says.
 - Web builds, named with the `-web` suffix.
 - Builds for one chip, named after it, such as `_Google_Tensor_G5` or `.mediatek.mt6993`. These are NPU builds, which this skill doesn't cover.
 
 When the user hasn't named a file, use one of the two files in this section.
-Don't pick a web build or an NPU build.
+When the user names another file, read its card for the LiteRT-LM versions it
+lists for that file and the backend the app uses. If those versions include
+0.20.0, or the card lists none, keep 0.20.0. Otherwise, set `litertlm-android`
+to the version the card lists, and name the old and the new version in your
+report to the user. Don't pick a web build or an NPU build.
 
 ## Write the in-app download code
 

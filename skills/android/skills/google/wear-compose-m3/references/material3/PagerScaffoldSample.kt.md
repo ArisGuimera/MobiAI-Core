@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,10 +42,12 @@ import androidx.wear.compose.material3.PagerScaffoldDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.VerticalPagerScaffold
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
-fun HorizontalPagerScaffoldSample(navigateBack: () -> Unit) {
+fun HorizontalPagerScaffoldSample(navigateBack: () -> Unit = {}) {
     AppScaffold {
         val pagerState = rememberPagerState(pageCount = { 10 })
 
@@ -61,9 +64,9 @@ fun HorizontalPagerScaffoldSample(navigateBack: () -> Unit) {
                 rotaryScrollableBehavior = null,
             ) { page ->
                 AnimatedPage(pageIndex = page, pagerState = pagerState) {
-                    ScreenScaffold {
+                    ScreenScaffold { contentPadding ->
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().padding(contentPadding),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
@@ -82,9 +85,10 @@ fun HorizontalPagerScaffoldSample(navigateBack: () -> Unit) {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
-fun HorizontalPagerScaffoldWithLowSensitivitySample(navigateBack: () -> Unit) {
+fun HorizontalPagerScaffoldWithLowSensitivitySample(navigateBack: () -> Unit = {}) {
     AppScaffold {
         val pagerState = rememberPagerState(pageCount = { 3 })
 
@@ -105,9 +109,9 @@ fun HorizontalPagerScaffoldWithLowSensitivitySample(navigateBack: () -> Unit) {
                     ),
             ) { page ->
                 AnimatedPage(pageIndex = page, pagerState = pagerState) {
-                    ScreenScaffold {
+                    ScreenScaffold { contentPadding ->
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().padding(contentPadding),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
@@ -126,6 +130,7 @@ fun HorizontalPagerScaffoldWithLowSensitivitySample(navigateBack: () -> Unit) {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun VerticalPagerScaffoldSample() {
@@ -145,9 +150,9 @@ fun VerticalPagerScaffoldSample() {
                 rotaryScrollableBehavior = RotaryScrollableDefaults.snapBehavior(pagerState),
             ) { page ->
                 AnimatedPage(pageIndex = page, pagerState = pagerState) {
-                    ScreenScaffold {
+                    ScreenScaffold { contentPadding ->
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().padding(contentPadding),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
@@ -162,6 +167,7 @@ fun VerticalPagerScaffoldSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun VerticalPagerScaffoldWithLowSensitivitySample() {
@@ -185,9 +191,9 @@ fun VerticalPagerScaffoldWithLowSensitivitySample() {
                     ),
             ) { page ->
                 AnimatedPage(pageIndex = page, pagerState = pagerState) {
-                    ScreenScaffold {
+                    ScreenScaffold { contentPadding ->
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().padding(contentPadding),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {

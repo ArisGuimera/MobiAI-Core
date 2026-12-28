@@ -19,16 +19,22 @@ package androidx.wear.compose.material3.samples
 
 import androidx.annotation.Sampled
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.wear.compose.foundation.CurvedModifier
 import androidx.wear.compose.foundation.weight
+import androidx.wear.compose.material3.LocalTimeSource
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.TimeSource
 import androidx.wear.compose.material3.TimeText
 import androidx.wear.compose.material3.TimeTextDefaults
 import androidx.wear.compose.material3.curvedText
 import androidx.wear.compose.material3.timeTextCurvedText
 import androidx.wear.compose.material3.timeTextSeparator
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun TimeTextClockOnly() {
@@ -36,6 +42,7 @@ fun TimeTextClockOnly() {
     TimeText()
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun TimeTextWithStatus() {
@@ -48,6 +55,7 @@ fun TimeTextWithStatus() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun TimeTextWithStatusEllipsized() {
@@ -61,5 +69,18 @@ fun TimeTextWithStatusEllipsized() {
         timeTextSeparator(style)
         timeTextCurvedText(time)
     }
+}
+
+@WearPreviewSmallRound
+@Sampled
+@Composable
+fun TimeTextOverrideTimeSourceForTesting() {
+    val fixedTimeSource = remember {
+        object : TimeSource {
+            @Composable override fun currentTime(): String = "12:34"
+        }
+    }
+
+    CompositionLocalProvider(LocalTimeSource provides fixedTimeSource) { TimeText() }
 }
 ```

@@ -86,10 +86,12 @@ Minimum API level: 19
 
 Add the `com.google.android.engage:engage-core` library to your app:
 
-    dependencies {
-        // Make sure you also include that repository in your project's build.gradle file.
-        implementation 'com.google.android.engage:engage-core:1.6.0'
-    }
+```groovy
+dependencies {
+    // Make sure you also include that repository in your project's build.gradle file.
+    implementation 'com.google.android.engage:engage-core:1.6.0'
+}
+```
 
 For more information, see [Package visibility in Android
 11](https://developer.android.com/about/versions/11/privacy/package-visibility).
@@ -138,20 +140,22 @@ table outlines how to map data models in existing SDKs to the new Engage SDK:
 
 With Media Home SDK, clusters and entities were published through separate APIs:
 
-    // 1. Fetch existing channels
-    List<PreviewChannel> channels = PreviewChannelHelper.getAllChannels();
+```java
+// 1. Fetch existing channels
+List<PreviewChannel> channels = PreviewChannelHelper.getAllChannels();
 
-    // 2. If there are no channels, publish new channels
-    long channelId = PreviewChannelHelper.publishChannel(builder.build());
+// 2. If there are no channels, publish new channels
+long channelId = PreviewChannelHelper.publishChannel(builder.build());
 
-    // 3. If there are existing channels, decide whether to update channel contents
-    PreviewChannelHelper.updatePreviewChannel(channelId, builder.build());
+// 3. If there are existing channels, decide whether to update channel contents
+PreviewChannelHelper.updatePreviewChannel(channelId, builder.build());
 
-    // 4. Delete all programs in the channel
-    PreviewChannelHelper.deleteAllPreviewProgramsByChannelId(channelId);
+// 4. Delete all programs in the channel
+PreviewChannelHelper.deleteAllPreviewProgramsByChannelId(channelId);
 
-    // 5. publish new programs in the channel
-    PreviewChannelHelper.publishPreviewProgram(builder.build());
+// 5. publish new programs in the channel
+PreviewChannelHelper.publishPreviewProgram(builder.build());
+```
 
 With Engage SDK, cluster and entity publishing are combined into a single API
 call. All entities that belong to a cluster are published together with that
@@ -159,21 +163,25 @@ cluster:
 
 ### Kotlin
 
-    RecommendationCluster.Builder()
-                .addEntity(MOVIE_ENTITY)
-                .addEntity(MOVIE_ENTITY)
-                .addEntity(MOVIE_ENTITY)
-                .setTitle("Top Picks For You")
-                .build()
+```kotlin
+RecommendationCluster.Builder()
+            .addEntity(MOVIE_ENTITY)
+            .addEntity(MOVIE_ENTITY)
+            .addEntity(MOVIE_ENTITY)
+            .setTitle("Top Picks For You")
+            .build()
+```
 
 ### Java
 
-    new RecommendationCluster.Builder()
-                            .addEntity(MOVIE_ENTITY)
-                            .addEntity(MOVIE_ENTITY)
-                            .addEntity(MOVIE_ENTITY)
-                            .setTitle("Top Picks For You")
-                            .build();
+```java
+new RecommendationCluster.Builder()
+                        .addEntity(MOVIE_ENTITY)
+                        .addEntity(MOVIE_ENTITY)
+                        .addEntity(MOVIE_ENTITY)
+                        .setTitle("Top Picks For You")
+                        .build();
+```
 
 ### Step 1: Provide entity data
 
@@ -195,13 +203,14 @@ The following chart outlines attributes and requirements for each type.
 |---|---|---|
 | Name | **Required** |   |
 | Poster images | **Required** | At least one image is required, and must be provided with an aspect ratio. (Landscape is preferred but passing both portrait and landscape images for different scenarios is recommended.) See [Image Specifications](https://developer.android.com/guide/playcore/engage/watch#image-specs) for guidance. |
-| Playback uri | **Required** | The deep link to the provider app to start playing the movie. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
+| Playback uri | **Required** for mobile | The deep link to the provider app to start playing the movie. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
+| Platform specific playback URIs | Optional for mobile; required for Google TV | Platform-specific deep links to the provider app to start playing the movie. |
 | Info page uri | Optional | The deep link to the provider app to show details about the movie. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
 | Release date | Optional | In epoch milliseconds. |
-| Availability | **Required** | AVAILABLE: The content is available to the user without any further action. FREE_WITH_SUBSCRIPTION: The content is available after the user purchases a subscription. PAID_CONTENT: The content requires user purchase or rental. PURCHASED: The content has been purchased or rented by the user. |
+| Availability | Optional | AVAILABLE: The content is available to the user without any further action. FREE_WITH_SUBSCRIPTION: The content is available after the user purchases a subscription. PAID_CONTENT: The content requires user purchase or rental. PURCHASED: The content has been purchased or rented by the user. |
 | Offer price | Optional | Free text |
 | Duration | **Required** | In milliseconds. |
-| Genre | **Required** | Free text |
+| Genre | Optional | Free text |
 | Content ratings | Optional | Free text, follow the industry standard. ([Example](https://www.spectrum.net/support/tv/tv-and-movie-ratings-descriptions)) |
 | Call to action text | Optional | Free text to be displayed as a call to action. |
 | Tags | Optional | List of tags associated with the entity. |
@@ -217,12 +226,13 @@ The following chart outlines attributes and requirements for each type.
 | Poster images | **Required** | At least one image is required, and must be provided with an aspect ratio. (Landscape is preferred but passing both portrait and landscape images for different scenarios is recommended.) See [Image Specifications](https://developer.android.com/guide/playcore/engage/watch#image-specs) for guidance. |
 | Info page uri | **Required** | The deep link to the provider app to show the details of the TV show. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
 | Playback uri | Optional | The deep link to the provider app to start playing the TV show. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
+| Platform specific playback URIs | Optional for mobile; required for Google TV | Platform-specific deep links to the provider app to start playing the TV show. |
 | First episode air date | Optional | In epoch milliseconds. |
 | Latest episode air date | Optional | In epoch milliseconds. |
-| Availability | **Required** | AVAILABLE: The content is available to the user without any further action. FREE_WITH_SUBSCRIPTION: The content is available after the user purchases a subscription. PAID_CONTENT: The content requires user purchase or rental. PURCHASED: The content has been purchased or rented by the user. |
+| Availability | Optional | AVAILABLE: The content is available to the user without any further action. FREE_WITH_SUBSCRIPTION: The content is available after the user purchases a subscription. PAID_CONTENT: The content requires user purchase or rental. PURCHASED: The content has been purchased or rented by the user. |
 | Offer price | Optional | Free text |
-| Season count | **Required** | Positive integer |
-| Genre | **Required** | Free text |
+| Season count | Optional | Positive integer |
+| Genre | Optional | Free text |
 | Content ratings | Optional | Free text, follow the industry standard. ([Example](https://www.spectrum.net/support/tv/tv-and-movie-ratings-descriptions)) |
 | Call to action text | Optional | Free text to be displayed as a call to action. |
 | Tags | Optional | List of tags associated with the entity. |
@@ -238,13 +248,13 @@ The following chart outlines attributes and requirements for each type.
 | Poster images | **Required** | At least one image is required, and must be provided with an aspect ratio. (Landscape is preferred but passing both portrait and landscape images for different scenarios is recommended.) See [Image Specifications](https://developer.android.com/guide/playcore/engage/watch#image-specs) for guidance. |
 | Info page uri | **Required** | The deep link to the provider app to show the details of the TV show season. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
 | Playback uri | Optional | The deep link to the provider app to start playing the TV show season. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
-| Display Season number | **Optional** **Available in v1.3.1** | String |
+| Display Season number | Optional **Available in v1.3.1** | String |
 | First episode air date | Optional | In epoch milliseconds. |
 | Latest episode air date | Optional | In epoch milliseconds. |
-| Availability | **Required** | AVAILABLE: The content is available to the user without any further action. FREE_WITH_SUBSCRIPTION: The content is available after the user purchases a subscription. PAID_CONTENT: The content requires user purchase or rental. PURCHASED: The content has been purchased or rented by the user. |
+| Availability | Optional | AVAILABLE: The content is available to the user without any further action. FREE_WITH_SUBSCRIPTION: The content is available after the user purchases a subscription. PAID_CONTENT: The content requires user purchase or rental. PURCHASED: The content has been purchased or rented by the user. |
 | Offer price | Optional | Free text |
-| Episode count | **Required** | Positive integer |
-| Genre | **Required** | Free text |
+| Episode count | Optional | Positive integer |
+| Genre | Optional | Free text |
 | Content ratings | Optional | Free text, follow the industry standard. ([Example](https://www.spectrum.net/support/tv/tv-and-movie-ratings-descriptions)) |
 | Call to action text | Optional | Free text to be displayed as a call to action. |
 | Tags | Optional | List of tags associated with the entity. |
@@ -258,14 +268,17 @@ The following chart outlines attributes and requirements for each type.
 |---|---|---|
 | Name | **Required** |   |
 | Poster images | **Required** | At least one image is required, and must be provided with an aspect ratio. (Landscape is preferred but passing both portrait and landscape images for different scenarios is recommended.) See [Image Specifications](https://developer.android.com/guide/playcore/engage/watch#image-specs) for guidance. |
-| Playback uri | **Required** | The deep link to the provider app to start playing the episode. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
+| Playback uri | **Required** for mobile | The deep link to the provider app to start playing the episode. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
+| Platform specific playback URIs | Optional for mobile; required for Google TV | Platform-specific deep links to the provider app to start playing the episode. |
 | Info page uri | Optional | The deep link to the provider app to show details about the TV show episode. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
-| Display Episode number | **Optional** **Available in v1.3.1** | String |
-| Air date | **Required** | In epoch milliseconds. |
-| Availability | **Required** | AVAILABLE: The content is available to the user without any further action. FREE_WITH_SUBSCRIPTION: The content is available after the user purchases a subscription. PAID_CONTENT: The content requires user purchase or rental. PURCHASED: The content has been purchased or rented by the user. |
+| Show title | Optional for mobile; required for Google TV Continue Watching | Title of the parent TV show of the episode. |
+| Season number | Optional for mobile; required for Google TV Continue Watching | String |
+| Display Episode number | Optional for mobile; required for Google TV Continue Watching **Available in v1.3.1** | String |
+| Air date | Optional | In epoch milliseconds. |
+| Availability | Optional | AVAILABLE: The content is available to the user without any further action. FREE_WITH_SUBSCRIPTION: The content is available after the user purchases a subscription. PAID_CONTENT: The content requires user purchase or rental. PURCHASED: The content has been purchased or rented by the user. |
 | Offer price | Optional | Free text |
 | Duration | **Required** | Must be a positive value in milliseconds. |
-| Genre | **Required** | Free text |
+| Genre | Optional | Free text |
 | Content ratings | Optional | Free text, follow the industry standard. ([Example](https://www.spectrum.net/support/tv/tv-and-movie-ratings-descriptions)) |
 | Call to action text | Optional | Free text to be displayed as a call to action. |
 | Tags | Optional | List of tags associated with the entity. |
@@ -279,8 +292,9 @@ The following chart outlines attributes and requirements for each type.
 |---|---|---|
 | Name | **Required** |   |
 | Poster images | **Required** | At least one image is required, and must be provided with an aspect ratio. (Landscape is preferred but passing both portrait and landscape images for different scenarios is recommended.) See [Image Specifications](https://developer.android.com/guide/playcore/engage/watch#image-specs) for guidance. |
-| Playback uri | **Required** | The deep link to the provider app to start playing the video. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
-| Broadcaster | **Required** | Free text |
+| Playback uri | **Required** for mobile | The deep link to the provider app to start playing the video. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
+| Platform specific playback URIs | Optional for mobile; required for Google TV | Platform-specific deep links to the provider app to start playing the video. |
+| Broadcaster | Optional | Free text |
 | Start time | Optional | In epoch milliseconds. |
 | End time | Optional | In epoch milliseconds. |
 | View count | Optional | Free text, must be localized. |
@@ -299,10 +313,11 @@ such as TikTok or YouTube.
 |---|---|---|
 | Name | **Required** |   |
 | Poster images | **Required** | At least one image is required, and must be provided with an aspect ratio. (Landscape is preferred but passing both portrait and landscape images for different scenarios is recommended.) See [Image Specifications](https://developer.android.com/guide/playcore/engage/watch#image-specs) for guidance. |
-| Playback uri | **Required** | The deep link to the provider app to start playing the video. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
-| Created time | **Required** | In epoch milliseconds. |
+| Playback uri | **Required** for mobile | The deep link to the provider app to start playing the video. Note: You can use deep links for attribution. [Refer to this FAQ](https://developer.android.com/guide/playcore/engage/faq#deeplinks-attribution) |
+| Platform specific playback URIs | Optional for mobile; required for Google TV | Platform-specific deep links to the provider app to start playing the video. |
+| Created time | Optional | In epoch milliseconds. |
 | Duration | **Required** | Must be a positive value in milliseconds. |
-| Creator | **Required** | Free text |
+| Creator | Optional | Free text |
 | Creator image | Optional | Image of the Creator avatar |
 | View count | Optional | Free text, must be localized. |
 | Call to action text | Optional | Free text to be displayed as a call to action. |
@@ -313,7 +328,14 @@ such as TikTok or YouTube.
 
 #### Image specifications
 
-The following section lists the required specifications for image assets:
+The following table lists the required specifications for image assets:
+
+| Aspect ratio | Supported cluster(s) | Minimum pixels | Recommended pixels |
+|---|---|---|---|
+| Landscape (16:9, 1.91x1) | Featured, continuation, and recommendation (16:9 preferred) | 640x360 (16:9) / 600x314 (1.91x1) | 1264x712 (16:9) / 1200x628 (1.91x1) |
+| Portrait (9:16) | Recommendation (vertical `VideoClipEntity`) | 360x640 | 720x1280 |
+| Portrait (4x5, 2x3) | Recommendation and continuation (cropped on phone continuation and recommendation cards) | 480x600 (4x5) / 400x600 (2x3) | 960x1200 (4x5) / 800x1200 (2x3) |
+| Square (1x1) | Recommendation | 300x300 | 1200x1200 |
 
 *File formats*
 
@@ -331,46 +353,50 @@ PNG, JPG, static GIF, WebP
 
 ### Kotlin
 
-    var movie = MovieEntity.Builder()
-        .setName("Avengers")
-        .addPosterImage(Image.Builder()
-                              .setImageUri(Uri.parse("http://www.x.com/image.png"))
-                              .setImageHeightInPixel(960)
-                              .setImageWidthInPixel(408)
-                              .build())
-        .setPlayBackUri(Uri.parse("http://tv.com/playback/1"))
-        .setReleaseDateEpochMillis(1633032895L)
-        .setAvailability(ContentAvailability.AVAILABILITY_AVAILABLE)
-        .setDurationMillis(12345678L)
-        .addGenre("action")
-        .addContentRating("R")
-        .setWatchNextType(WatchNextType.TYPE_NEW)
-        .setLastEngagementTimeMillis(1664568895L)
-        .setCallToActionText("Watch Now")
-        .addTag("Action")
-        .build()
+```kotlin
+var movie = MovieEntity.Builder()
+    .setName("Avengers")
+    .addPosterImage(Image.Builder()
+                          .setImageUri(Uri.parse("http://www.x.com/image.png"))
+                          .setImageHeightInPixel(960)
+                          .setImageWidthInPixel(408)
+                          .build())
+    .setPlayBackUri(Uri.parse("http://tv.com/playback/1"))
+    .setReleaseDateEpochMillis(1633032895L)
+    .setAvailability(ContentAvailability.AVAILABILITY_AVAILABLE)
+    .setDurationMillis(12345678L)
+    .addGenre("action")
+    .addContentRating("R")
+    .setWatchNextType(WatchNextType.TYPE_NEW)
+    .setLastEngagementTimeMillis(1664568895L)
+    .setCallToActionText("Watch Now")
+    .addTag("Action")
+    .build()
+```
 
 ### Java
 
-    MovieEntity movie = new MovieEntity.Builder()
-                      .setName("Avengers")
-                      .addPosterImage(
-                          new Image.Builder()
-                              .setImageUri(Uri.parse("http://www.x.com/image.png"))
-                              .setImageHeightInPixel(960)
-                              .setImageWidthInPixel(408)
-                              .build())
-                      .setPlayBackUri(Uri.parse("http://tv.com/playback/1"))
-                      .setReleaseDateEpochMillis(1633032895L)
-                      .setAvailability(ContentAvailability.AVAILABILITY_AVAILABLE)
-                      .setDurationMillis(12345678L)
-                      .addGenre("action")
-                      .addContentRating("R")
-                      .setWatchNextType(WatchNextType.TYPE_NEW)
-                      .setLastEngagementTimeMillis(1664568895L)
-                      .setCallToActionText("Watch Now")
-                      .addTag("Action")
-                      .build();
+```java
+MovieEntity movie = new MovieEntity.Builder()
+                  .setName("Avengers")
+                  .addPosterImage(
+                      new Image.Builder()
+                          .setImageUri(Uri.parse("http://www.x.com/image.png"))
+                          .setImageHeightInPixel(960)
+                          .setImageWidthInPixel(408)
+                          .build())
+                  .setPlayBackUri(Uri.parse("http://tv.com/playback/1"))
+                  .setReleaseDateEpochMillis(1633032895L)
+                  .setAvailability(ContentAvailability.AVAILABILITY_AVAILABLE)
+                  .setDurationMillis(12345678L)
+                  .addGenre("action")
+                  .addContentRating("R")
+                  .setWatchNextType(WatchNextType.TYPE_NEW)
+                  .setLastEngagementTimeMillis(1664568895L)
+                  .setCallToActionText("Watch Now")
+                  .addTag("Action")
+                  .build();
+```
 
 ### Step 2: Provide Cluster data
 
@@ -435,48 +461,52 @@ required for `ServiceAvailabilityRequest` from the following table.
 
 ### Kotlin
 
-    val request = ServiceAvailabilityRequest.Builder()
-        .addIntendedClusterType(ClusterType.TYPE_CONTINUATION)
-        .addIntendedClusterType(ClusterType.TYPE_RECOMMENDATION)
-        .build()
+```kotlin
+val request = ServiceAvailabilityRequest.Builder()
+    .addIntendedClusterType(ClusterType.TYPE_CONTINUATION)
+    .addIntendedClusterType(ClusterType.TYPE_RECOMMENDATION)
+    .build()
 
-    client.isServiceAvailable(request).addOnCompleteListener { task ->
-        if (task.isSuccessful) {
-            val availabilityMap = task.result
-            if (availabilityMap[ClusterType.TYPE_CONTINUATION] == true) {
-                // Proceed with publishing continuation content
-            }
-            if (availabilityMap[ClusterType.TYPE_RECOMMENDATION] == true) {
-                // Proceed with publishing recommendation content
-            }
-        } else {
-            // The IPC call itself fails, proceed with error handling logic here,
-            // such as retry.
+client.isServiceAvailable(request).addOnCompleteListener { task ->
+    if (task.isSuccessful) {
+        val availabilityMap = task.result
+        if (availabilityMap[ClusterType.TYPE_CONTINUATION] == true) {
+            // Proceed with publishing continuation content
         }
+        if (availabilityMap[ClusterType.TYPE_RECOMMENDATION] == true) {
+            // Proceed with publishing recommendation content
+        }
+    } else {
+        // The IPC call itself fails, proceed with error handling logic here,
+        // such as retry.
     }
+}
+```
 
 ### Java
 
-    ServiceAvailabilityRequest request =
-        new ServiceAvailabilityRequest.Builder()
-            .addIntendedClusterType(ClusterType.TYPE_CONTINUATION)
-            .addIntendedClusterType(ClusterType.TYPE_RECOMMENDATION)
-            .build();
+```java
+ServiceAvailabilityRequest request =
+    new ServiceAvailabilityRequest.Builder()
+        .addIntendedClusterType(ClusterType.TYPE_CONTINUATION)
+        .addIntendedClusterType(ClusterType.TYPE_RECOMMENDATION)
+        .build();
 
-    client.isServiceAvailable(request).addOnCompleteListener(task -> {
-        if (task.isSuccessful()) {
-            Map<Integer, Boolean> availabilityMap = task.getResult();
-            if (Boolean.TRUE.equals(availabilityMap.get(ClusterType.TYPE_CONTINUATION))) {
-                // Proceed with publishing continuation content
-            }
-            if (Boolean.TRUE.equals(availabilityMap.get(ClusterType.TYPE_RECOMMENDATION))) {
-                // Proceed with publishing recommendation content
-            }
-        } else {
-            // The IPC call itself fails, proceed with error handling logic here,
-            // such as retry.
+client.isServiceAvailable(request).addOnCompleteListener(task -> {
+    if (task.isSuccessful()) {
+        Map<Integer, Boolean> availabilityMap = task.getResult();
+        if (Boolean.TRUE.equals(availabilityMap.get(ClusterType.TYPE_CONTINUATION))) {
+            // Proceed with publishing continuation content
         }
-    });
+        if (Boolean.TRUE.equals(availabilityMap.get(ClusterType.TYPE_RECOMMENDATION))) {
+            // Proceed with publishing recommendation content
+        }
+    } else {
+        // The IPC call itself fails, proceed with error handling logic here,
+        // such as retry.
+    }
+});
+```
 
 ###### Conditional Service Availability Feature
 
@@ -498,37 +528,41 @@ engage-developers@google.com.
 
 ### Kotlin
 
-    client.isServiceAvailable.addOnCompleteListener { task ->
-        if (task.isSuccessful) {
-            // Handle IPC call success
-            if(task.result) {
-              // Service is available on the device, proceed with content publish
-              // calls.
-            } else {
-              // Service is not available, no further action is needed.
-            }
+```kotlin
+client.isServiceAvailable.addOnCompleteListener { task ->
+    if (task.isSuccessful) {
+        // Handle IPC call success
+        if(task.result) {
+          // Service is available on the device, proceed with content publish
+          // calls.
         } else {
-          // The IPC call itself fails, proceed with error handling logic here,
-          // such as retry.
+          // Service is not available, no further action is needed.
         }
+    } else {
+      // The IPC call itself fails, proceed with error handling logic here,
+      // such as retry.
     }
+}
+```
 
 ### Java
 
-    client.isServiceAvailable().addOnCompleteListener(task - > {
-        if (task.isSuccessful()) {
-            // Handle success
-            if(task.getResult()) {
-              // Service is available on the device, proceed with content publish
-              // calls.
-            } else {
-              // Service is not available, no further action is needed.
-            }
+```java
+client.isServiceAvailable().addOnCompleteListener(task - > {
+    if (task.isSuccessful()) {
+        // Handle success
+        if(task.getResult()) {
+          // Service is available on the device, proceed with content publish
+          // calls.
         } else {
-          // The IPC call itself fails, proceed with error handling logic here,
-          // such as retry.
+          // Service is not available, no further action is needed.
         }
-    });
+    } else {
+      // The IPC call itself fails, proceed with error handling logic here,
+      // such as retry.
+    }
+});
+```
 
 > [!NOTE]
 > **Note:** We highly recommend keeping a periodic job running to check if the service becomes available at a later point in time. The availability of the service may change with Android version upgrades, app upgrades, installs, and uninstalls. By ensuring periodic job checks at a certain time interval, data can be published once the service becomes available.
@@ -542,29 +576,33 @@ This API is used to publish a list of `RecommendationCluster` objects.
 
 ### Kotlin
 
-    client.publishRecommendationClusters(
-          PublishRecommendationClustersRequest.Builder()
-            .addRecommendationCluster(
-              RecommendationCluster.Builder()
-                .addEntity(entity1)
-                .addEntity(entity2)
-                .setTitle("Top Picks For You")
-                .build()
-            )
+```kotlin
+client.publishRecommendationClusters(
+      PublishRecommendationClustersRequest.Builder()
+        .addRecommendationCluster(
+          RecommendationCluster.Builder()
+            .addEntity(entity1)
+            .addEntity(entity2)
+            .setTitle("Top Picks For You")
             .build()
         )
+        .build()
+    )
+```
 
 ### Java
 
-    client.publishRecommendationClusters(
-                new PublishRecommendationClustersRequest.Builder()
-                    .addRecommendationCluster(
-                        new RecommendationCluster.Builder()
-                            .addEntity(entity1)
-                            .addEntity(entity2)
-                            .setTitle("Top Picks For You")
-                            .build())
-                    .build());
+```java
+client.publishRecommendationClusters(
+            new PublishRecommendationClustersRequest.Builder()
+                .addRecommendationCluster(
+                    new RecommendationCluster.Builder()
+                        .addEntity(entity1)
+                        .addEntity(entity2)
+                        .setTitle("Top Picks For You")
+                        .build())
+                .build());
+```
 
 When the service receives the request, the following actions take place within
 one transaction:
@@ -584,25 +622,29 @@ This API is used to publish a list of `FeaturedCluster` objects.
 
 ### Kotlin
 
-    client.publishFeaturedCluster(
-        PublishFeaturedClusterRequest.Builder()
-          .setFeaturedCluster(
-            FeaturedCluster.Builder()
-              .addEntity(entity1)
-              .addEntity(entity2)
-              .build())
+```kotlin
+client.publishFeaturedCluster(
+    PublishFeaturedClusterRequest.Builder()
+      .setFeaturedCluster(
+        FeaturedCluster.Builder()
+          .addEntity(entity1)
+          .addEntity(entity2)
           .build())
+      .build())
+```
 
 ### Java
 
-    client.publishFeaturedCluster(
-                new PublishFeaturedClusterRequest.Builder()
-                    .setFeaturedCluster(
-                        new FeaturedCluster.Builder()
-                            .addEntity(entity1)
-                            .addEntity(entity2)
-                            .build())
-                    .build());
+```java
+client.publishFeaturedCluster(
+            new PublishFeaturedClusterRequest.Builder()
+                .setFeaturedCluster(
+                    new FeaturedCluster.Builder()
+                        .addEntity(entity1)
+                        .addEntity(entity2)
+                        .build())
+                .build());
+```
 
 When the service receives the request, the following actions take place within
 one transaction:
@@ -622,25 +664,29 @@ This API is used to publish a `ContinuationCluster` object.
 
 ### Kotlin
 
-    client.publishContinuationCluster(
-        PublishContinuationClusterRequest.Builder()
-          .setContinuationCluster(
-            ContinuationCluster.Builder()
-              .addEntity(entity1)
-              .addEntity(entity2)
-              .build())
+```kotlin
+client.publishContinuationCluster(
+    PublishContinuationClusterRequest.Builder()
+      .setContinuationCluster(
+        ContinuationCluster.Builder()
+          .addEntity(entity1)
+          .addEntity(entity2)
           .build())
+      .build())
+```
 
 ### Java
 
-    client.publishContinuationCluster(
-                new PublishContinuationClusterRequest.Builder()
-                    .setContinuationCluster(
-                        new ContinuationCluster.Builder()
-                            .addEntity(entity1)
-                            .addEntity(entity2)
-                            .build())
-                    .build());
+```java
+client.publishContinuationCluster(
+            new PublishContinuationClusterRequest.Builder()
+                .setContinuationCluster(
+                    new ContinuationCluster.Builder()
+                        .addEntity(entity1)
+                        .addEntity(entity2)
+                        .build())
+                .build());
+```
 
 When the service receives the request, the following actions take place within
 one transaction:
@@ -672,41 +718,45 @@ The following metadata is part of the Sign In Card -
 
 ### Kotlin
 
-    var SIGN_IN_CARD_ENTITY =
-          SignInCardEntity.Builder()
-              .addPosterImage(
-                  Image.Builder()
-                      .setImageUri(Uri.parse("http://www.x.com/image.png"))
-                      .setImageHeightInPixel(500)
-                      .setImageWidthInPixel(500)
-                      .build())
-              .setActionText("Sign In")
-              .setActionUri(Uri.parse("http://xx.com/signin"))
-              .build()
+```kotlin
+var SIGN_IN_CARD_ENTITY =
+      SignInCardEntity.Builder()
+          .addPosterImage(
+              Image.Builder()
+                  .setImageUri(Uri.parse("http://www.x.com/image.png"))
+                  .setImageHeightInPixel(500)
+                  .setImageWidthInPixel(500)
+                  .build())
+          .setActionText("Sign In")
+          .setActionUri(Uri.parse("http://xx.com/signin"))
+          .build()
 
-    client.publishUserAccountManagementRequest(
-                PublishUserAccountManagementRequest.Builder()
-                    .setSignInCardEntity(SIGN_IN_CARD_ENTITY)
-                    .build());
+client.publishUserAccountManagementRequest(
+            PublishUserAccountManagementRequest.Builder()
+                .setSignInCardEntity(SIGN_IN_CARD_ENTITY)
+                .build());
+```
 
 ### Java
 
-    SignInCardEntity SIGN_IN_CARD_ENTITY =
-          new SignInCardEntity.Builder()
-              .addPosterImage(
-                  new Image.Builder()
-                      .setImageUri(Uri.parse("http://www.x.com/image.png"))
-                      .setImageHeightInPixel(500)
-                      .setImageWidthInPixel(500)
-                      .build())
-              .setActionText("Sign In")
-              .setActionUri(Uri.parse("http://xx.com/signin"))
-              .build();
+```java
+SignInCardEntity SIGN_IN_CARD_ENTITY =
+      new SignInCardEntity.Builder()
+          .addPosterImage(
+              new Image.Builder()
+                  .setImageUri(Uri.parse("http://www.x.com/image.png"))
+                  .setImageHeightInPixel(500)
+                  .setImageWidthInPixel(500)
+                  .build())
+          .setActionText("Sign In")
+          .setActionUri(Uri.parse("http://xx.com/signin"))
+          .build();
 
-    client.publishUserAccountManagementRequest(
-                new PublishUserAccountManagementRequest.Builder()
-                    .setSignInCardEntity(SIGN_IN_CARD_ENTITY)
-                    .build());
+client.publishUserAccountManagementRequest(
+            new PublishUserAccountManagementRequest.Builder()
+                .setSignInCardEntity(SIGN_IN_CARD_ENTITY)
+                .build());
+```
 
 When the service receives the request, the following actions take place within
 one transaction:
@@ -770,17 +820,21 @@ with the status code **NOT_PUBLISHED_REQUIRES_SIGN_IN**
 
 ### Kotlin
 
-    client.updatePublishStatus(
-       PublishStatusRequest.Builder()
-         .setStatusCode(AppEngagePublishStatusCode.NOT_PUBLISHED_REQUIRES_SIGN_IN)
-         .build())
+```kotlin
+client.updatePublishStatus(
+   PublishStatusRequest.Builder()
+     .setStatusCode(AppEngagePublishStatusCode.NOT_PUBLISHED_REQUIRES_SIGN_IN)
+     .build())
+```
 
 ### Java
 
-    client.updatePublishStatus(
-        new PublishStatusRequest.Builder()
-            .setStatusCode(AppEngagePublishStatusCode.NOT_PUBLISHED_REQUIRES_SIGN_IN)
-            .build());
+```java
+client.updatePublishStatus(
+    new PublishStatusRequest.Builder()
+        .setStatusCode(AppEngagePublishStatusCode.NOT_PUBLISHED_REQUIRES_SIGN_IN)
+        .build());
+```
 
 #### `deleteRecommendationsClusters`
 
@@ -791,11 +845,15 @@ This API is used to delete the content of Recommendation Clusters.
 
 ### Kotlin
 
-    client.deleteRecommendationsClusters()
+```kotlin
+client.deleteRecommendationsClusters()
+```
 
 ### Java
 
-    client.deleteRecommendationsClusters();
+```java
+client.deleteRecommendationsClusters();
+```
 
 When the service receives the request, it removes the existing data from the
 Recommendation Clusters. In case of an error, the entire request is rejected
@@ -813,11 +871,15 @@ This API is used to delete the content of Featured Cluster.
 
 ### Kotlin
 
-    client.deleteFeaturedCluster()
+```kotlin
+client.deleteFeaturedCluster()
+```
 
 ### Java
 
-    client.deleteFeaturedCluster();
+```java
+client.deleteFeaturedCluster();
+```
 
 When the service receives the request, it removes the existing data from the
 Featured Cluster. In case of an error, the entire request is rejected
@@ -835,11 +897,15 @@ This API is used to delete the content of Continuation Cluster.
 
 ### Kotlin
 
-    client.deleteContinuationCluster()
+```kotlin
+client.deleteContinuationCluster()
+```
 
 ### Java
 
-    client.deleteContinuationCluster();
+```java
+client.deleteContinuationCluster();
+```
 
 When the service receives the request, it removes the existing data from the
 Continuation Cluster. In case of an error, the entire request is rejected
@@ -857,11 +923,15 @@ This API is used to delete the content of UserAccountManagement Cluster.
 
 ### Kotlin
 
-    client.deleteUserManagementCluster()
+```kotlin
+client.deleteUserManagementCluster()
+```
 
 ### Java
 
-    client.deleteUserManagementCluster();
+```java
+client.deleteUserManagementCluster();
+```
 
 When the service receives the request, it removes the existing data from the
 UserAccountManagement Cluster. In case of an error, the entire request is
@@ -879,21 +949,25 @@ This API is used to delete the content of a given cluster type.
 
 ### Kotlin
 
-    client.deleteClusters(
-        DeleteClustersRequest.Builder()
-          .addClusterType(ClusterType.TYPE_CONTINUATION)
-          .addClusterType(ClusterType.TYPE_FEATURED)
-          .addClusterType(ClusterType.TYPE_RECOMMENDATION)
-          .build())
+```kotlin
+client.deleteClusters(
+    DeleteClustersRequest.Builder()
+      .addClusterType(ClusterType.TYPE_CONTINUATION)
+      .addClusterType(ClusterType.TYPE_FEATURED)
+      .addClusterType(ClusterType.TYPE_RECOMMENDATION)
+      .build())
+```
 
 ### Java
 
-    client.deleteClusters(
-                new DeleteClustersRequest.Builder()
-                    .addClusterType(ClusterType.TYPE_CONTINUATION)
-                    .addClusterType(ClusterType.TYPE_FEATURED)
-                    .addClusterType(ClusterType.TYPE_RECOMMENDATION)
-                    .build());
+```java
+client.deleteClusters(
+            new DeleteClustersRequest.Builder()
+                .addClusterType(ClusterType.TYPE_CONTINUATION)
+                .addClusterType(ClusterType.TYPE_FEATURED)
+                .addClusterType(ClusterType.TYPE_RECOMMENDATION)
+                .build());
+```
 
 When the service receives the request, it removes the existing data from all
 clusters matching the specified cluster types. Clients can choose to pass one or
@@ -907,45 +981,49 @@ that a follow-up action can be taken to recover and resubmit an successful task.
 
 ### Kotlin
 
-    client.publishRecommendationClusters(
-            PublishRecommendationClustersRequest.Builder()
-              .addRecommendationCluster(..)
-              .build())
-          .addOnCompleteListener { task ->
-            if (task.isSuccessful) {
+```kotlin
+client.publishRecommendationClusters(
+        PublishRecommendationClustersRequest.Builder()
+          .addRecommendationCluster(..)
+          .build())
+      .addOnCompleteListener { task ->
+        if (task.isSuccessful) {
+          // do something
+        } else {
+          val exception = task.exception
+          if (exception is AppEngageException) {
+            @AppEngageErrorCode val errorCode = exception.errorCode
+            if (errorCode == AppEngageErrorCode.SERVICE_NOT_FOUND) {
               // do something
-            } else {
-              val exception = task.exception
-              if (exception is AppEngageException) {
-                @AppEngageErrorCode val errorCode = exception.errorCode
-                if (errorCode == AppEngageErrorCode.SERVICE_NOT_FOUND) {
-                  // do something
-                }
-              }
             }
           }
+        }
+      }
+```
 
 ### Java
 
-    client.publishRecommendationClusters(
-                  new PublishRecommendationClustersRequest.Builder()
-                      .addRecommendationCluster(...)
-                      .build())
-              .addOnCompleteListener(
-                  task -> {
-                    if (task.isSuccessful()) {
+```java
+client.publishRecommendationClusters(
+              new PublishRecommendationClustersRequest.Builder()
+                  .addRecommendationCluster(...)
+                  .build())
+          .addOnCompleteListener(
+              task -> {
+                if (task.isSuccessful()) {
+                  // do something
+                } else {
+                  Exception exception = task.getException();
+                  if (exception instanceof AppEngageException) {
+                    @AppEngageErrorCode
+                    int errorCode = ((AppEngageException) exception).getErrorCode();
+                    if (errorCode == AppEngageErrorCode.SERVICE_NOT_FOUND) {
                       // do something
-                    } else {
-                      Exception exception = task.getException();
-                      if (exception instanceof AppEngageException) {
-                        @AppEngageErrorCode
-                        int errorCode = ((AppEngageException) exception).getErrorCode();
-                        if (errorCode == AppEngageErrorCode.SERVICE_NOT_FOUND) {
-                          // do something
-                        }
-                      }
                     }
-                  });
+                  }
+                }
+              });
+```
 
 The error is returned as an `AppEngageException` with the cause included as an
 error code.
@@ -982,95 +1060,101 @@ The `BroadcastReceiver` must be set up in the following two ways:
 
 ### Kotlin
 
-    class AppEngageBroadcastReceiver : BroadcastReceiver(){
-      // Trigger recommendation cluster publish when PUBLISH_RECOMMENDATION broadcast
-      // is received
-      // Trigger featured cluster publish when PUBLISH_FEATURED broadcast is received
-      // Trigger continuation cluster publish when PUBLISH_CONTINUATION broadcast is
-      // received
-    }
+```kotlin
+class AppEngageBroadcastReceiver : BroadcastReceiver(){
+  // Trigger recommendation cluster publish when PUBLISH_RECOMMENDATION broadcast
+  // is received
+  // Trigger featured cluster publish when PUBLISH_FEATURED broadcast is received
+  // Trigger continuation cluster publish when PUBLISH_CONTINUATION broadcast is
+  // received
+}
 
-    fun registerBroadcastReceivers(context: Context){
-      var  context = context
-      context = context.applicationContext
+fun registerBroadcastReceivers(context: Context){
+  var  context = context
+  context = context.applicationContext
 
-    // Register Recommendation Cluster Publish Intent
-      context.registerReceiver(AppEngageBroadcastReceiver(),
-                               IntentFilter(Intents.ACTION_PUBLISH_RECOMMENDATION),
-                               com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
-                               /*scheduler=*/null)
+// Register Recommendation Cluster Publish Intent
+  context.registerReceiver(AppEngageBroadcastReceiver(),
+                           IntentFilter(Intents.ACTION_PUBLISH_RECOMMENDATION),
+                           com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
+                           /*scheduler=*/null)
 
-    // Register Featured Cluster Publish Intent
-      context.registerReceiver(AppEngageBroadcastReceiver(),
-                               IntentFilter(Intents.ACTION_PUBLISH_FEATURED),
-                               com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
-                               /*scheduler=*/null)
+// Register Featured Cluster Publish Intent
+  context.registerReceiver(AppEngageBroadcastReceiver(),
+                           IntentFilter(Intents.ACTION_PUBLISH_FEATURED),
+                           com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
+                           /*scheduler=*/null)
 
-    // Register Continuation Cluster Publish Intent
-      context.registerReceiver(AppEngageBroadcastReceiver(),
-                               IntentFilter(Intents.ACTION_PUBLISH_CONTINUATION),
-                               com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
-                               /*scheduler=*/null)
-    }
+// Register Continuation Cluster Publish Intent
+  context.registerReceiver(AppEngageBroadcastReceiver(),
+                           IntentFilter(Intents.ACTION_PUBLISH_CONTINUATION),
+                           com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
+                           /*scheduler=*/null)
+}
+```
 
 ### Java
 
-    class AppEngageBroadcastReceiver extends BroadcastReceiver {
-    // Trigger recommendation cluster publish when PUBLISH_RECOMMENDATION broadcast
-    // is received
+```java
+class AppEngageBroadcastReceiver extends BroadcastReceiver {
+// Trigger recommendation cluster publish when PUBLISH_RECOMMENDATION broadcast
+// is received
 
-    // Trigger featured cluster publish when PUBLISH_FEATURED broadcast is received
+// Trigger featured cluster publish when PUBLISH_FEATURED broadcast is received
 
-    // Trigger continuation cluster publish when PUBLISH_CONTINUATION broadcast is
-    // received
-    }
+// Trigger continuation cluster publish when PUBLISH_CONTINUATION broadcast is
+// received
+}
 
-    public static void registerBroadcastReceivers(Context context) {
+public static void registerBroadcastReceivers(Context context) {
 
-    context = context.getApplicationContext();
+context = context.getApplicationContext();
 
-    // Register Recommendation Cluster Publish Intent
-    context.registerReceiver(new AppEngageBroadcastReceiver(),
-                             new IntentFilter(com.google.android.engage.service.Intents. ACTION_PUBLISH_RECOMMENDATION),
-                             com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
-                             /*scheduler=*/null);
+// Register Recommendation Cluster Publish Intent
+context.registerReceiver(new AppEngageBroadcastReceiver(),
+                         new IntentFilter(com.google.android.engage.service.Intents. ACTION_PUBLISH_RECOMMENDATION),
+                         com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
+                         /*scheduler=*/null);
 
-    // Register Featured Cluster Publish Intent
-    context.registerReceiver(new AppEngageBroadcastReceiver(),
-                             new IntentFilter(com.google.android.engage.service.Intents.ACTION_PUBLISH_FEATURED),
-                             com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
-                             /*scheduler=*/null);
+// Register Featured Cluster Publish Intent
+context.registerReceiver(new AppEngageBroadcastReceiver(),
+                         new IntentFilter(com.google.android.engage.service.Intents.ACTION_PUBLISH_FEATURED),
+                         com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
+                         /*scheduler=*/null);
 
-    // Register Continuation Cluster Publish Intent
-    context.registerReceiver(new AppEngageBroadcastReceiver(),
-                             new IntentFilter(com.google.android.engage.service.Intents.ACTION_PUBLISH_CONTINUATION),
-                             com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
-                             /*scheduler=*/null);
+// Register Continuation Cluster Publish Intent
+context.registerReceiver(new AppEngageBroadcastReceiver(),
+                         new IntentFilter(com.google.android.engage.service.Intents.ACTION_PUBLISH_CONTINUATION),
+                         com.google.android.engage.service.BroadcastReceiverPermissions.BROADCAST_REQUEST_DATA_PUBLISH_PERMISSION,
+                         /*scheduler=*/null);
 
-    }
+}
+```
 
 - Statically declare an implementation with the `<receiver>` tag in your
   `AndroidManifest.xml` file. This allows the application to receive broadcast
   intents when it is not running, and also allows the application to publish
   the content.
 
-    <application>
-       <receiver
-          android:name=".AppEngageBroadcastReceiver"
-          android:permission="com.google.android.engage.REQUEST_ENGAGE_DATA"
-          android:exported="true"
-          android:enabled="true">
-          <intent-filter>
-             <action android:name="com.google.android.engage.action.PUBLISH_RECOMMENDATION" />
-          </intent-filter>
-          <intent-filter>
-             <action android:name="com.google.android.engage.action.PUBLISH_FEATURED" />
-          </intent-filter>
-          <intent-filter>
-             <action android:name="com.google.android.engage.action.PUBLISH_CONTINUATION" />
-          </intent-filter>
-       </receiver>
-    </application>
+```xml
+<application>
+   <receiver
+      android:name=".AppEngageBroadcastReceiver"
+      android:permission="com.google.android.engage.REQUEST_ENGAGE_DATA"
+      android:exported="true"
+      android:enabled="true">
+      <intent-filter>
+         <action android:name="com.google.android.engage.action.PUBLISH_RECOMMENDATION" />
+      </intent-filter>
+      <intent-filter>
+         <action android:name="com.google.android.engage.action.PUBLISH_FEATURED" />
+      </intent-filter>
+      <intent-filter>
+         <action android:name="com.google.android.engage.action.PUBLISH_CONTINUATION" />
+      </intent-filter>
+   </receiver>
+</application>
+```
 
 The following [intents](https://developer.android.com/reference/android/content/Intent) is sent by the
 service:

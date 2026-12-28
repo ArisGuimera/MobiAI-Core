@@ -13,8 +13,8 @@ following:
 - **Intuitive**: Compose uses a declarative syntax that lets you to make changes to your UI, debug, understand and review your code.
 
 If you are unfamiliar with using the Jetpack Compose toolkit, check out the
-[Compose pathway](https://developer.android.com/courses/pathways/compose). Many of the development principles for mobile Compose
-apply to TV as well. See [Why Compose](https://developer.android.com/jetpack/compose/why-adopt) for more information about the general
+[Compose pathway](https://developer.android.com/courses/jetpack-compose/course). Many of the development principles for mobile Compose
+apply to TV as well. See [Why Compose](https://developer.android.com/develop/ui/compose/first) for more information about the general
 advantages of a declarative UI framework. To learn more, also see [the Compose
 for TV samples repository on GitHub](https://github.com/android/tv-samples/).
 
@@ -68,35 +68,39 @@ in your app's `build.gradle` file as follows:
 
 ### Kotlin (build.gradle.kts)
 
-    dependencies {
-       val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
-       implementation(composeBom)
+```kotlin
+dependencies {
+   val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
+   implementation(composeBom)
 
-       // General compose dependencies.
-       implementation("androidx.activity:activity-compose:1.13.0")
+   // General compose dependencies.
+   implementation("androidx.activity:activity-compose:1.13.0")
 
-       implementation("androidx.compose.ui:ui-tooling-preview")
-       debugImplementation("androidx.compose.ui:ui-tooling")
+   implementation("androidx.compose.ui:ui-tooling-preview")
+   debugImplementation("androidx.compose.ui:ui-tooling")
 
-       // Compose for TV dependencies.
-       implementation("androidx.tv:tv-material:1.0.0")
-    }
+   // Compose for TV dependencies.
+   implementation("androidx.tv:tv-material:1.1.0")
+}
+```
 
 ### Groovy (build.gradle)
 
-    dependencies {
-       def composeBom = platform('androidx.compose:compose-bom:2026.09.00')
-       implementation composeBom
+```groovy
+dependencies {
+   def composeBom = platform('androidx.compose:compose-bom:2026.12.00')
+   implementation composeBom
 
-       // General compose dependencies.
-       implementation 'androidx.activity:activity-compose:1.13.0'
+   // General compose dependencies.
+   implementation 'androidx.activity:activity-compose:1.13.0'
 
-       implementation 'androidx.compose.ui:ui-tooling-preview'
-       debugImplementation 'androidx.compose.ui:ui-tooling'
+   implementation 'androidx.compose.ui:ui-tooling-preview'
+   debugImplementation 'androidx.compose.ui:ui-tooling'
 
-       // Compose for TV dependencies.
-       implementation 'androidx.tv:tv-material:1.0.0'
-    }
+   // Compose for TV dependencies.
+   implementation 'androidx.tv:tv-material:1.1.0'
+}
+```
 
 ## What's different
 

@@ -1,13 +1,13 @@
-Remote Compose uses dedicated `@RemoteComposable` layout containers, modifiers,
-and state wrappers in `androidx.compose.remote.creation.compose.*` and
-Material 3 components in `androidx.wear.compose.remote.material3.*`.
+Remote Compose uses `@RemoteComposable` containers and modifiers from
+`androidx.compose.remote.creation.compose.*` and Material 3 components from
+`androidx.wear.compose.remote.material3.*`.
 
 ## 1. Adaptive container sizing (`SMALL` versus `LARGE`)
 
-Inspect `params.containerType` in `provideWidgetData` to distinguish
+Check `params.containerType` in `provideWidgetData` to tell
 `ContainerInfo.CONTAINER_TYPE_SMALL` (`1x1` cards) from
-`ContainerInfo.CONTAINER_TYPE_LARGE` (`2x1` cards). Adapt layout density,
-padding, visible rows, and typography for each container size:
+`ContainerInfo.CONTAINER_TYPE_LARGE` (`2x1` cards). Adjust density, padding,
+row count, and text sizes for each size:
 
 ```kotlin
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
@@ -54,11 +54,9 @@ fun AdaptiveCardContent(
 
 ## 2. Unmasked full-bleed background images
 
-When a widget displays background artwork or photography:
-
-1. Decode the drawable in `provideWidgetData` with `BitmapFactory.decodeResource(context.resources, R.drawable.<bg_res>)`.
-2. Convert the `Bitmap` using `RemoteImageBitmap` (`bitmap.asImageBitmap`). Render it as the first child of a root `RemoteBox` using `RemoteImage` with `RemoteModifier.fillMaxSize`.
-3. **NEVER** apply `CircleShape`, `RoundedCornerShape`, or manual `cornerRadius` clipping to full-bleed backgrounds. The Wear OS host automatically masks the widget surface to match the watch's round or squircle border.
+1. Decode the drawable in `provideWidgetData` and downscale large bitmaps first while preserving the aspect ratio (for example, with `BitmapFactory.Options.inSampleSize` or proportional `Bitmap.createScaledBitmap` using `maxOf(width, height)` rather than forcing equal width and height). Glance warns over 300 KB and throws `WearWidgetContentTooLargeException` over 400 KB.
+2. Pass the background to `WearWidgetDocument`'s `background` slot instead of inside the padded `content` lambda. Convert the bitmap with `RemoteImageBitmap` (`bitmap.asImageBitmap`) and draw it with `RemoteImage`, `RemoteModifier.fillMaxSize`, and `contentScale = RemoteContentScale.Crop`.
+3. Leave background artwork unclipped. Do not add `CircleShape`, `RoundedCornerShape`, or manual corner radii; `WearWidgetDocument` clips the edges to match the watch shape.
 
 ```kotlin
 import android.graphics.Bitmap
@@ -67,54 +65,62 @@ import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteContentScale
 import androidx.compose.remote.creation.compose.layout.RemoteImage
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
+import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
-import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
-import androidx.compose.remote.creation.compose.state.rdp
+import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.glance.wear.WearWidgetData
+import androidx.glance.wear.WearWidgetDocument
 
-@RemoteComposable
-@Composable
-fun FullBleedBackgroundLayout(
+fun fullBleedBackgroundDocument(
     backgroundBitmap: Bitmap?,
-    isLarge: Boolean,
     content: @RemoteComposable @Composable () -> Unit,
-) {
-    RemoteBox(modifier = RemoteModifier.fillMaxSize()) {
-        if (backgroundBitmap != null) {
-            RemoteImage(
-                remoteBitmap =
+): WearWidgetData =
+    WearWidgetDocument(
+        background = {
+            if (backgroundBitmap != null) {
+                RemoteImage(
+                    bitmap =
                     RemoteImageBitmap(backgroundBitmap.asImageBitmap()),
-                contentDescription = null,
-                modifier = RemoteModifier.fillMaxSize(),
-            )
+                    contentDescription = null,
+                    modifier = RemoteModifier.fillMaxSize(),
+                    contentScale = RemoteContentScale.Crop,
+                )
+            } else {
+                RemoteBox(
+                    modifier =
+                    RemoteModifier.fillMaxSize()
+                        .background(Color(0xFF1C1B1F).rc)
+                )
+            }
         }
+    ) {
         RemoteColumn(
-            modifier = RemoteModifier.fillMaxSize()
-                .padding(if (isLarge) 12.rdp else 6.rdp),
+            modifier = RemoteModifier.fillMaxSize(),
             verticalArrangement = RemoteArrangement.Center,
             horizontalAlignment = RemoteAlignment.CenterHorizontally,
         ) {
             content()
         }
     }
-}
 ```
 
 ## 3. Responsive multi-item grids and rows
 
-Combine `RemoteColumn` and `RemoteRow` with `RemoteArrangement.spacedBy` to
-arrange avatars, quick actions, or status badges with a bottom action button.
-Display fewer items in `SMALL` containers and the full grid in `LARGE`
-containers. Wrap each item in a `.clickable(onItemClick)` container so both
-`RemoteImage` and fallback `RemoteText` branches respond to clicks:
+Use `RemoteColumn` and `RemoteRow` with `RemoteArrangement.spacedBy` to show
+fewer items in `SMALL` containers and the full grid in `LARGE` containers. Put
+`.clickable(onItemClick)` on the item container so both `RemoteImage` and
+fallback `RemoteText` branches stay clickable:
 
 ```kotlin
 import android.graphics.Bitmap
-import androidx.compose.remote.creation.compose.action.Action
+import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -143,8 +149,8 @@ import androidx.wear.compose.remote.material3.RemoteText
 fun GridWithBottomActionLayout(
     items: List<Pair<String, Bitmap?>>,
     isLarge: Boolean,
-    onItemClick: Action,
-    onMoreClick: Action,
+    onItemClick: RemoteAction,
+    onMoreClick: RemoteAction,
 ) {
     val visibleItems = if (isLarge) items.take(6) else items.take(3)
     val rows = visibleItems.chunked(3)
@@ -168,7 +174,7 @@ fun GridWithBottomActionLayout(
                     ) {
                         if (avatar != null) {
                             RemoteImage(
-                                remoteBitmap =
+                                bitmap =
                                     RemoteImageBitmap(avatar.asImageBitmap()),
                                 contentDescription = label.rs,
                                 modifier = RemoteModifier.fillMaxSize(),

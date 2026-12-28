@@ -12,19 +12,24 @@ syntax:
     ```
 
 contained in:
-:   `https://developer.android.com/guide/topics/manifest/manifest-element`
+:   `<manifest>`
 
 description:
 :   Declares a security permission used to
     limit access to specific components or features of this or other applications.
-    For more information about how permissions work, see the [Permissions](https://developer.android.com/guide/topics/manifest/manifest-intro#perms) section in the app manifest overview and [Security tips](https://developer.android.com/guide/topics/security/security).
+    For more information about how permissions work, see the
+    [Permissions](https://developer.android.com/guide/topics/manifest/manifest-intro#perms)
+    section in the app manifest overview and [Security tips](https://developer.android.com/privacy-and-security/security-tips).
 
 attributes:
 :
 
     `android:description`
 
-    :   A user-readable description of the permission that is longer and more informative than the label. It might display, for example, to explain the permission to the user when the user is asked to grant the permission to another application.<br />
+    :   A user-readable description of the permission that is longer and more
+        informative than the label. It might display, for example, to explain the
+        permission to the user when the user is asked
+        to grant the permission to another application.
 
 
         This attribute is set as a reference to a string resource.
@@ -36,7 +41,7 @@ attributes:
 
     `android:label`
 
-    :   A user-readable name for the permission.<br />
+    :   A user-readable name for the permission.
 
 
         As a convenience, the label can be directly set
@@ -48,7 +53,7 @@ attributes:
     `android:name`
     :   The name to be used in
         code to refer to the permission, such as in a
-        `https://developer.android.com/guide/topics/manifest/uses-permission-element` element or the
+        `<uses-permission>` element or the
         `permission` attributes of application components.
 
 
@@ -70,7 +75,7 @@ attributes:
     `android:permissionGroup`
     :   Assigns this permission to a group. The value of this attribute is
         the name of the group, which is declared with the
-        `https://developer.android.com/guide/topics/manifest/permission-group-element` element in this
+        `<permission-group>` element in this
         or another application. If this attribute isn't set, the permission
         doesn't belong to a group.
 
@@ -90,7 +95,7 @@ attributes:
 
 
         The following table shows all base permission types. For a list of flags, see
-        `https://developer.android.com/reference/android/R.attr#protectionLevel`.
+        `protectionLevel`.
 
         | Value | Meaning |
         |---|---|
@@ -104,8 +109,8 @@ introduced in:
 :   API level 1
 
 see also:
-:   `https://developer.android.com/guide/topics/manifest/uses-permission-element`
+:   `<uses-permission>`
 
-    `https://developer.android.com/guide/topics/manifest/permission-tree-element`
+    `<permission-tree>`
 
-    `https://developer.android.com/guide/topics/manifest/permission-group-element`
+    `<permission-group>`

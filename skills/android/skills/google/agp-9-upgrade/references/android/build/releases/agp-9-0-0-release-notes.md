@@ -83,8 +83,8 @@ using various deprecated APIs, including:
 | Deprecated API in the `android` block | Function | Replacement |
 |---|---|---|
 | `applicationVariants`, `libraryVariants`, `testVariants`, and `unitTestVariants` | Extension points for plugins to add new functionality to AGP. | Replace this with the [`androidComponents.onVariants`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/AndroidComponentsExtension#onVariants(com.android.build.api.variant.VariantSelector,kotlin.Function1)) API, for example: ```kotlin androidComponents { onVariants() { variant -> variant.signingConfig .enableV1Signing.set(false) } } ``` There might not be a direct replacement for all previous APIs. [File an issue](https://developer.android.com/studio/report-bugs) if there is a use case that is not covered by the new variant APIs. |
-| `variantFilter` | Allows selected variants to be disabled. | Replace this with the [`androidComponents.beforeVariants`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/AndroidComponentsExtension#beforeVariants(com.android.build.api.variant.VariantSelector,kotlin.Function1))) API, for example: ```kotlin androidComponents { beforeVariants( selector() .withBuildType("debug") .withFlavor("color", "blue") ) { variantBuilder -> variantBuilder.enable = false } } ``` |
-| `deviceProvider` and `testServer` | Registration of custom test environments for running tests against Android devices and emulators. | Switch to [Gradle-managed devices](https://developer.android.com/studio/test/gradle-managed-devices). |
+| `variantFilter` | Allows selected variants to be disabled. | Replace this with the [`androidComponents.beforeVariants`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/AndroidComponentsExtension#beforeVariants(com.android.build.api.variant.VariantSelector,kotlin.Function1)) API, for example: ```kotlin androidComponents { beforeVariants( selector() .withBuildType("debug") .withFlavor("color", "blue") ) { variantBuilder -> variantBuilder.enable = false } } ``` |
+| `deviceProvider` and `testServer` | Registration of custom test environments for running tests against Android devices and emulators. | Switch to [Gradle-managed devices](https://developer.android.com/studio/test/managed-devices). |
 | `sdkDirectory`, `ndkDirectory`, `bootClasspath`, `adbExecutable`, and `adbExe` | Using various components of the Android SDK for custom tasks. | Switch to [`androidComponents.sdkComponents`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/dsl/SdkComponents). |
 | `registerArtifactType`, `registerBuildTypeSourceProvider`, `registerProductFlavorSourceProvider`, `registerJavaArtifact`, `registerMultiFlavorSourceProvider`, and `wrapJavaSourceSet` | Obsolete functionality mostly related to the handling of generated sources in Android Studio, which stopped working in AGP 7.2.0. | There is no direct replacement for these APIs. |
 | `dexOptions` | Obsolete settings related to the `dx` tool, which has been replaced by [`d8`](https://developer.android.com/tools/d8). None of the settings have had any effect since Android Gradle plugin 7.0. | There is no direct replacement. |
@@ -103,7 +103,9 @@ While doing this, the new interfaces are also available, and you can still
 update your own build logic to the new API. To opt out, include this line in
 your `gradle.properties` file:
 
-    android.newDsl=false
+```properties
+android.newDsl=false
+```
 
 Alternatively, for a more gradual migration, AGP 9.4 lets you opt out individual
 modules. To learn how, see [Variant API module opt-out](https://developer.android.com/build/releases/agp-9-4-0-release-notes#new-dsl-opt-out).
@@ -113,7 +115,7 @@ that opt out of the `newDsl` flag will see deprecation warnings, including on
 the `android` block itself.
 
 > [!CAUTION]
-> **Caution:** The ability to opt-out will be removed in AGP 10.0 (mid-2026).
+> **Caution:** The ability to opt out will be removed in AGP 10.0. For timeline details, see the [Android Gradle plugin roadmap](https://developer.android.com/build/releases/gradle-plugin-roadmap).
 
 You can also start upgrading to the new APIs before upgrading to AGP 9.0. The
 new interfaces have been present for many AGP versions and so you can have a mix
@@ -154,6 +156,10 @@ version lower than 2.2.10, Gradle will automatically upgrade your KGP version to
 Likewise, if you use a KSP version lower than 2.2.10-2.0.2, AGP will upgrade it
 to 2.2.10-2.0.2 to match the KGP version.
 
+> [!NOTE]
+> **Note:** Starting with AGP 9.6, builds without a declared KGP version use KGP 2.5.0 by default while keeping 2.2.10 as the minimum supported version, KGP versions lower than 2.2.10 fail dependency resolution instead of upgrading to 2.2.10 automatically, and AGP removes its runtime version constraint on KSP. For more information, see [Separate default and minimum Kotlin Gradle plugin
+> versions](https://developer.android.com/build/releases/agp-9-6-0-release-notes#kgp-default-and-minimum-versions) and [Removed runtime version constraint on KSP](https://developer.android.com/build/releases/agp-9-6-0-release-notes#ksp-version-constraint-removed) in the AGP 9.6 release notes.
+
 ### Upgrade to a higher KGP version
 
 To use a higher version of KGP or KSP, add the following to your top-level build
@@ -169,10 +175,16 @@ file:
         }
     }
 
+> [!NOTE]
+> **Note:** Starting with AGP 9.6, AGP no longer constrains the KSP version; see [Removed runtime version constraint on KSP](https://developer.android.com/build/releases/agp-9-6-0-release-notes#ksp-version-constraint-removed).
+
 ### Downgrade to a lower KGP version
 
-You can only downgrade the KGP version if you've
-[opted out of built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin#opt-out-of-built-in-kotlin).
+> [!NOTE]
+> **Note:** Starting with AGP 9.6, downgrading KGP below 2.2.10 is no longer supported---builds requesting a KGP version lower than 2.2.10 fail dependency resolution even with `android.builtInKotlin=false` and `strictly`. The instructions in this section apply only to AGP 9.0 through 9.5. In AGP 9.6 and higher, the default KGP version is 2.5.0 and the minimum is 2.2.10; to use a KGP version from 2.2.10 up to 2.5.0, declare that version directly with built-in Kotlin enabled (see [Specify a KGP version](https://developer.android.com/build/releases/agp-9-6-0-release-notes#specify-kgp-version)). AGP 9.6 and higher also [no longer constrain the KSP version](https://developer.android.com/build/releases/agp-9-6-0-release-notes#ksp-version-constraint-removed).
+
+You can only downgrade the KGP version below 2.2.10 in AGP 9.0 through 9.5 if
+you've [opted out of built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin#opt-out-of-built-in-kotlin).
 This is because AGP 9.0 enables built-in Kotlin by default, and built-in Kotlin
 requires KGP 2.2.10 or higher.
 
@@ -234,7 +246,7 @@ This gives you the choice to preserve the AGP 8.13 behavior when upgrading:
 | `android.dependency.useConstraints` | Controls the use of dependency constraints between configurations. The default in AGP 9.0 is `false` which only uses constraints in application device tests (AndroidTest). Setting this to `true` will revert back to the 8.13 behavior. | `true` → `false` | Don't use dependency constraints everywhere unless you need them. Accepting the new default of this flag also enables optimizations in the project import process which should reduce the import time for builds with many Android library subprojects. |
 | `android.enableAppCompileTimeRClass` | Compile code in applications against a non-final R class, bringing application compilation in line with library compilation. This improves incrementality and paves the way for future performance optimizations to the resource processing flow. | `false` → `true` | Many projects can just adopt the new behavior with no source changes. If the R class fields are used anywhere that requires a constant, such as switch cases, refactor to use chained if statements. |
 | `android.sdk.defaultTargetSdkToCompileSdkIfUnset` | Uses the compile SDK version as the default value for the target SDK version in apps and tests. Before this change, the target SDK version would default to the min SDK version. | `false` → `true` | Specify the target SDK version explicitly for apps and tests. |
-| `android.onlyEnableUnitTestForTheTestedBuildType` | Only creates unit test components for the tested build type. In the default project this results in a single unit test for debug, where the previous behavor was to have unit tests run for debug or release. | `false` → `true` | If your project doesn't require tests to run for both debug and release, no change is required. |
+| `android.onlyEnableUnitTestForTheTestedBuildType` | Only creates unit test components for the tested build type. In the default project this results in a single unit test for debug, where the previous behavior was to have unit tests run for debug or release. | `false` → `true` | If your project doesn't require tests to run for both debug and release, no change is required. |
 | `android.proguard.failOnMissingFiles` | Fails the build with an error if any of the keep files specified in the AGP DSL don't exist on disk. Before this change typos in filenames would result in files being silently ignored. | `false` → `true` | Remove any invalid proguard files declarations |
 | `android.r8.optimizedResourceShrinking` | Allows R8 to keep fewer Android resources by considering classes and Android resources together. | `false` → `true` | If your project's keep rules are already complete, no change is required. |
 | `android.r8.strictFullModeForKeepRules` | Allows R8 to keep less by not implicitly keeping the default constructor when a class is kept. That is, `-keep class A` no longer implies `-keep class A { <init>(); }` | `false` → `true` | If your project's keep rules are already complete, no change is required. <br /> Replace `-keep class A` with `-keep class A { <init>(); }` in your project's keep rules for any cases where you need the default constructor to be kept. |
@@ -250,7 +262,7 @@ This gives you the choice to preserve the AGP 8.13 behavior when upgrading:
 Android Gradle plugin 9.0 removes the following functionality:
 
 - **Embedded Wear OS app support**  
-  AGP 9.0 removes support for embedding Wear OS apps, which is no longer supported in Play. This includes removing the `wearApp` configurations and the [`AndroidSourceSet.wearAppConfigurationName`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/dsl/AndroidSourceSet#wearAppConfigurationName()) DSL. See [Distribute to Wear OS](https://developer.android.com/distribute/best-practices/launch/distribute-wear) for how to publish your app to Wear OS.
+  AGP 9.0 removes support for embedding Wear OS apps, which is no longer supported in Play. This includes removing the `wearApp` configurations and the [`AndroidSourceSet.wearAppConfigurationName`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/dsl/AndroidSourceSet#wearAppConfigurationName()) DSL. See [Distribute to Wear OS](https://developer.android.com/training/wearables/packaging) for how to publish your app to Wear OS.
 - **`androidDependencies` and `sourceSets` report task**
 - **Density split APK support**   
   AGP 9.0 removes support for creating split APKs based on screen density. The functionality and the related APIs have been removed. To split APKs based on screen density using AGP 9.0 or higher, use [app bundles](https://developer.android.com/guide/app-bundle).
@@ -274,27 +286,31 @@ Android Gradle plugin 9.0 has the following breaking DSL changes:
 
   **AGP 8.13**
 
-      val commonExtension: CommonExtension<*, *, *, *, *, *> =
-              extensions.getByType(CommonExtension::class)
-      commonExtension.apply {
-          defaultConfig {
-              minSdk {
-                  version = release(28)
-              }
+  ```kotlin
+  val commonExtension: CommonExtension<*, *, *, *, *, *> =
+          extensions.getByType(CommonExtension::class)
+  commonExtension.apply {
+      defaultConfig {
+          minSdk {
+              version = release(28)
           }
       }
+  }
+  ```
 
   **AGP 9.0**
 
-      val commonExtension: CommonExtension =
-              extensions.getByType(CommonExtension::class)
-      commonExtension.apply {
-          defaultConfig.apply {
-              minSdk {
-                  version = release(28)
-              }
+  ```kotlin
+  val commonExtension: CommonExtension =
+          extensions.getByType(CommonExtension::class)
+  commonExtension.apply {
+      defaultConfig.apply {
+          minSdk {
+              version = release(28)
           }
       }
+  }
+  ```
 
   For plugins which target a range of AGP versions, using the getter directly
   is binary compatible with AGP versions lower than 9.0.
@@ -344,19 +360,19 @@ Android Gradle plugin 9.0 removes:
 - [`ComponentBuilder.enabled`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/ComponentBuilder#enabled()). It is replaced by
   [`ComponentBuilder.enable`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/ComponentBuilder#enable()).
 
-- [`DependenciesInfoBuilder.includedInApk`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/DependenciesInfoBuilder#includedInApk()). Is is replaced by
+- [`DependenciesInfoBuilder.includedInApk`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/DependenciesInfoBuilder#includedInApk()). It is replaced by
   [`includeInApk`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/DependenciesInfoBuilder#includeInApk())
 
-- [`DependenciesInfoBuilder.includedInBundle`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/DependenciesInfoBuilder#includedInBundle()). Is is replaced by
+- [`DependenciesInfoBuilder.includedInBundle`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/DependenciesInfoBuilder#includedInBundle()). It is replaced by
   [`includeInBundle`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/DependenciesInfoBuilder#includeInBundle())
 
-- [`GeneratesApk.targetSdkVersion`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/GeneratesApk#targetSdkVersion()). Is is replaced by [`targetSdk`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/GeneratesApk#targetSdk())
+- [`GeneratesApk.targetSdkVersion`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/GeneratesApk#targetSdkVersion()). It is replaced by [`targetSdk`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/GeneratesApk#targetSdk())
 
-- [`Variant.minSdkVersion`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/Variant#minSdkVersion()). Is is replaced by [`minSdk`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/Variant#minSdk())
+- [`Variant.minSdkVersion`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/Variant#minSdkVersion()). It is replaced by [`minSdk`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/Variant#minSdk())
 
-- [`Variant.maxSdkVersion`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/Variant#maxSdkVersion()). Is is replaced by [`maxSdk`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/Variant#maxSdk())
+- [`Variant.maxSdkVersion`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/Variant#maxSdkVersion()). It is replaced by [`maxSdk`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/Variant#maxSdk())
 
-- [`Variant.targetSdkVersion`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/Variant#targetSdkVersion()). Is is replaced by [`targetSdk`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/Variant#targetSdk())
+- [`Variant.targetSdkVersion`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/Variant#targetSdkVersion()). It is replaced by [`targetSdk`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/GeneratesApk#targetSdk())
 
 - [`Variant.unitTest`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/Variant#unitTest()), as it was not applicable to the
   [`com.android.test`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/gradle/TestPlugin) plugin.
@@ -379,7 +395,7 @@ Android Gradle plugin 9.0 removes:
   named [`enableUnitTest`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/HasUnitTestBuilder#enableUnitTest()) on the [`VariantBuilder`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/VariantBuilder) subtypes
   extending [`HasUnitTestBuilder`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/HasUnitTestBuilder).
 
-- [`VariantOutput.enable`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/VariantOutput#enable()). Is is replaced by [`enabled`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/VariantOutput#enabled())
+- [`VariantOutput.enable`](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/variant/VariantOutput#enable()). It is replaced by [`enabled`](https://developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/variant/VariantOutput#enabled())
 
 - The deprecated and disabled `FeaturePlugin` and `FeatureExtension`.
 
@@ -500,7 +516,7 @@ when either obfuscation or optimization is enabled).
 Given an obfuscated stack trace, the new source file attribute makes it
 possible to extract the ID of the mapping file that is required for
 retracing, which can be used to support
-[automated retracing of stack traces in Logcat](https://developer.android.com/studio/preview/features#logcat-retrace).
+[automated retracing of stack traces in Logcat](https://developer.android.com/studio/releases/past-releases/as-otter-3-feature-drop-release-notes#logcat-retrace).
 
 If a custom source file attribute is used (`-renamesourcefileattribute`)
 this custom source file attribute continues to take precedence.
