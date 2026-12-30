@@ -236,6 +236,7 @@ func printScanSummary(out io.Writer, s *brain.Scan) {
 		items []string
 	}{
 		{"UI", s.UI},
+		{"State mgmt", s.State},
 		{"DI", s.DI},
 		{"Network", s.Network},
 		{"Persistence", s.Persistence},

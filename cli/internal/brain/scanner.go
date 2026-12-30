@@ -281,6 +281,7 @@ func dedupAllBuckets(s *Scan) {
 	s.Platforms = dedupSorted(s.Platforms)
 	s.BuildSystems = dedupSorted(s.BuildSystems)
 	s.UI = dedupSorted(s.UI)
+	s.State = dedupSorted(s.State)
 	s.DI = dedupSorted(s.DI)
 	s.Network = dedupSorted(s.Network)
 	s.Persistence = dedupSorted(s.Persistence)

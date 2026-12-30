@@ -66,6 +66,7 @@ func detectDeps(idx *scanIndex, s *Scan) {
 			break
 		}
 	}
+	detectPubDeps(idx, s)
 	detectCICD(idx, s)
 	detectSensitiveFiles(idx, s)
 }
@@ -74,6 +75,8 @@ func appendBucket(s *Scan, bucket, label string) {
 	switch bucket {
 	case "ui":
 		s.UI = append(s.UI, label)
+	case "state_management":
+		s.State = append(s.State, label)
 	case "di":
 		s.DI = append(s.DI, label)
 	case "network":

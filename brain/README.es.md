@@ -174,9 +174,9 @@ Recorre el árbol del proyecto (profundidad máx. 6, ignorando `.git`, `node_mod
 - `project_type`: `android` | `ios` | `kmp` | `flutter` | `react_native` | `unknown`.
 - `platforms`: `android`, `ios`, `shared` (lo que se haya detectado).
 - `build_systems`: `gradle`, `cocoapods`, `spm`, `npm`.
-- `ui` / `di` / `network` / `persistence` / `serialization`: librerías reconocidas (Compose, SwiftUI, Koin, Hilt, Ktor, Retrofit, Room, DataStore, kotlinx.serialization, ...).
-- `testing`: JUnit, MockK, Mockito, Turbine, Espresso, ...
-- `integrations`: Firebase y otras integraciones detectables por strings en `build.gradle.kts` / `Podfile` / `package.json`.
+- `ui` / `state_management` / `di` / `network` / `persistence` / `serialization`: librerías reconocidas (Compose, SwiftUI, Koin, Hilt, Ktor, Retrofit, Room, DataStore, kotlinx.serialization, Riverpod, Bloc, Dio, Drift, ...).
+- `testing`: JUnit, MockK, Mockito, Turbine, Espresso, flutter_test, mocktail, ...
+- `integrations`: Firebase y otras integraciones detectables por strings en `build.gradle.kts` / `Podfile` / `package.json`, o por paquete en `pubspec.yaml`.
 - `ci_cd`: GitHub Actions, Bitrise, Codemagic, Fastlane.
 - `warnings`: archivos sensibles detectados (sin leer su contenido).
 
@@ -561,7 +561,7 @@ El `scan` recorre el árbol con estos parámetros:
 - **Dirs ignoradas**: `.git`, `.mobiai`, `.gradle`, `.idea`, `.kotlin`, `.dart_tool`, `.swiftpm`, `build`, `out`, `target`, `node_modules`, `Pods`, `DerivedData`, `vendor`, `.claude`, `.cursor`, `.copilot`, `.gemini`, `.codex`, `.junie`.
 - **Archivos sensibles**: `.env`, `google-services.json`, `GoogleService-Info.plist`, `local.properties`, `keystore.properties` se **detectan** (warning) pero **nunca se leen**.
 
-La detección de librerías funciona por substring search (case-insensitive) sobre archivos de configuración (`build.gradle.kts`, `Podfile`, `package.json`, `pubspec.yaml`...). No hay parsing AST — es deliberadamente simple, mantenible y fast.
+La detección de librerías funciona por substring search (case-insensitive) sobre archivos de configuración (`build.gradle.kts`, `Podfile`, `package.json`...). En Flutter compara los nombres de paquete declarados en cada `pubspec.yaml`; `pubspec.lock` no se usa porque también lista paquetes transitivos. No hay parsing AST — es deliberadamente simple, mantenible y fast.
 
 ### ¿Por qué Markdown y no SQLite?
 
