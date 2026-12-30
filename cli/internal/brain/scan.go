@@ -35,6 +35,7 @@ type Scan struct {
 	Platforms     []string          `json:"platforms"`
 	BuildSystems  []string          `json:"build_systems"`
 	UI            []string          `json:"ui"`
+	State         []string          `json:"state_management"`
 	DI            []string          `json:"di"`
 	Network       []string          `json:"network"`
 	Persistence   []string          `json:"persistence"`
@@ -95,6 +96,7 @@ func newScan(projectName string) *Scan {
 		Platforms:     []string{},
 		BuildSystems:  []string{},
 		UI:            []string{},
+		State:         []string{},
 		DI:            []string{},
 		Network:       []string{},
 		Persistence:   []string{},

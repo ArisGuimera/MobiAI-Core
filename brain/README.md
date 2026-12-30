@@ -174,9 +174,9 @@ Walks the project tree (max depth 6, ignoring `.git`, `node_modules`, `build`, `
 - `project_type`: `android` | `ios` | `kmp` | `flutter` | `react_native` | `unknown`.
 - `platforms`: `android`, `ios`, `shared` (whatever was detected).
 - `build_systems`: `gradle`, `cocoapods`, `spm`, `npm`.
-- `ui` / `di` / `network` / `persistence` / `serialization`: recognized libraries (Compose, SwiftUI, Koin, Hilt, Ktor, Retrofit, Room, DataStore, kotlinx.serialization, …).
-- `testing`: JUnit, MockK, Mockito, Turbine, Espresso, …
-- `integrations`: Firebase and other integrations detectable by strings in `build.gradle.kts` / `Podfile` / `package.json`.
+- `ui` / `state_management` / `di` / `network` / `persistence` / `serialization`: recognized libraries (Compose, SwiftUI, Koin, Hilt, Ktor, Retrofit, Room, DataStore, kotlinx.serialization, Riverpod, Bloc, Dio, Drift, …).
+- `testing`: JUnit, MockK, Mockito, Turbine, Espresso, flutter_test, mocktail, …
+- `integrations`: Firebase and other integrations detectable by strings in `build.gradle.kts` / `Podfile` / `package.json`, or by package in `pubspec.yaml`.
 - `ci_cd`: GitHub Actions, Bitrise, Codemagic, Fastlane.
 - `warnings`: sensitive files detected (without reading their contents).
 
@@ -561,7 +561,7 @@ Writes to `config.json`, `scan.json`, and the note files use the **temp + rename
 - **Ignored dirs**: `.git`, `.mobiai`, `.gradle`, `.idea`, `.kotlin`, `.dart_tool`, `.swiftpm`, `build`, `out`, `target`, `node_modules`, `Pods`, `DerivedData`, `vendor`, `.claude`, `.cursor`, `.copilot`, `.gemini`, `.codex`, `.junie`.
 - **Sensitive files**: `.env`, `google-services.json`, `GoogleService-Info.plist`, `local.properties`, `keystore.properties` are **detected** (warning) but **never read**.
 
-Library detection runs by case-insensitive substring search over config files (`build.gradle.kts`, `Podfile`, `package.json`, `pubspec.yaml`…). No AST parsing — deliberately simple, maintainable, fast.
+Library detection runs by case-insensitive substring search over config files (`build.gradle.kts`, `Podfile`, `package.json`…). For Flutter it matches the package names declared in every `pubspec.yaml`; `pubspec.lock` is not used because it also lists transitive packages. No AST parsing — deliberately simple, maintainable, fast.
 
 ### Why Markdown and not SQLite?
 

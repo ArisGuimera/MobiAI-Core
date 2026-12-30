@@ -166,6 +166,7 @@ type ScanResult struct {
 	Platforms     []string          `json:"platforms"`
 	BuildSystems  []string          `json:"build_systems,omitempty"`
 	UI            []string          `json:"ui,omitempty"`
+	State         []string          `json:"state_management,omitempty"`
 	DI            []string          `json:"di,omitempty"`
 	Network       []string          `json:"network,omitempty"`
 	Persistence   []string          `json:"persistence,omitempty"`
@@ -197,6 +198,7 @@ func handleScan(paths brain.BrainPaths) func(context.Context, *mcp.CallToolReque
 			Platforms:     scan.Platforms,
 			BuildSystems:  scan.BuildSystems,
 			UI:            scan.UI,
+			State:         scan.State,
 			DI:            scan.DI,
 			Network:       scan.Network,
 			Persistence:   scan.Persistence,
@@ -224,6 +226,7 @@ func formatScanSummary(s *brain.Scan) string {
 		items []string
 	}{
 		{"UI", s.UI},
+		{"State management", s.State},
 		{"DI", s.DI},
 		{"Network", s.Network},
 		{"Integrations", s.Integrations},

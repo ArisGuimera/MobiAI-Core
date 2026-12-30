@@ -222,6 +222,7 @@ func writeStackSection(b *strings.Builder, scan *Scan) {
 		items []string
 	}{
 		{"UI", scan.UI},
+		{"State management", scan.State},
 		{"DI", scan.DI},
 		{"Network", scan.Network},
 		{"Persistence", scan.Persistence},
